@@ -283,7 +283,7 @@ function r1(c) { return c.recup / 100; }
 // Estudo 4: expansao só com ligacoes ATIVAS, faturamento pela tarifa minima, implantacao simultanea em um mes de 2027.
 // Estudo 5: desdobramento financeiro de longo prazo (2027-2052) do Estudo 4.
 const DEF4 = {
-  tarMin: 61.10, esgCol: 56.2, esgTrat: 93.8,
+  tarMin: 66.72, esgCol: 37.49, esgTrat: 62.58, usarFiltros: false,
   aderMin: 100, inadMaxSel: 10, minMeses: 6,
   inadProj: 10, inadIgual: true, inadPos: 10, metodo: 'comum',
   mesImpl: 7, efetiv: 100,
@@ -307,8 +307,8 @@ function pesgClass(p, c4) {
   // retorna {esg: percentual (fracao) ou null, flag}
   const sesg = p.sesg, pg = p.pesg;
   if (sesg !== 1) return { esg: 0, flag: false, cls: 'A' };
-  if (Math.abs(pg - 0.562) < 5e-4) return { esg: c4.esgCol / 100, flag: false, cls: 'B' };
-  if (Math.abs(pg - 0.938) < 5e-4) return { esg: c4.esgTrat / 100, flag: false, cls: 'C' };
+  if (Math.abs(pg - 0.562) < 5e-4) return { esg: c4.esgCol, flag: false, cls: 'B' };
+  if (Math.abs(pg - 0.938) < 5e-4) return { esg: c4.esgTrat, flag: false, cls: 'C' };
   return { esg: null, flag: true, cls: '?' };
 }
 function pesos(ordem) {
@@ -318,10 +318,11 @@ function pesos(ordem) {
   for (const k of Object.keys(KW)) { let x = 1; for (const j of Object.keys(KW)) if (pos[j] > pos[k]) x *= KW[j]; m[k] = x; }
   return m;
 }
-function run4(R, c, c4, manual) {
+function run4(R, c, c4, manual, O3) {
   manual = manual || {};
   const f = 1 + c.reajuste / 100, d = c.desconto / 100, q = c4.efetiv / 100, lim = c.limite;
-  const tarN = c4.tarMin * f;          // tarifa minima normal de 2027
+  const tarN = c4.tarMin;          // agua por economia, ja com o reajuste de 2027
+  const m3 = new Map(); if (O3) for (const u of O3.U) m3.set(u.p.mat, u);
   const need = Math.max(0, c.metaTotal - c.tsHoje);
   const mult = pesos(c4.ordem);
   const U = [];
@@ -343,6 +344,10 @@ function run4(R, c, c4, manual) {
     else if (Math.round(inad * 100 * 1e6) / 1e6 > c4.inadMaxSel + 1e-9) et = 6;
     else if (E.flag) et = 7;
     const man = manual[p.mat];
+    const u3 = m3.get(p.mat);
+    const tier = c4.usarFiltros ? 0 : (u3 && u3.s2 ? 1 : (u3 && u3.ordem ? 2 : 3));
+    const origem = u3 && u3.s2 ? 'Estudo 2' : 'Complemento de ativas';
+    const elig = !E.flag && (c4.usarFiltros ? et === 0 : true);
     const K = {
       ader: 100 - rnd4((ader === null ? 0 : ader) * 100),
       consumo: avg < 0 ? 999 : Math.min(999, rnd4(avg * 10)),
@@ -351,25 +356,26 @@ function run4(R, c, c4, manual) {
     };
     const chave = Object.keys(K).reduce((a, k) => a + K[k] * mult[k], 0);
     let gord = null;
-    if (man === 'OUT') gord = null; else if (man === 'IN') gord = 0; else if (et === 0) gord = 1;
+    if (man === 'OUT') gord = null; else if (man === 'IN') gord = 0; else if (elig) gord = 1;
+    const sub = c4.usarFiltros ? chave : (tier < 3 ? (u3.ordem) : Math.min(999, avg < 0 ? 999 : rnd4(avg * 10)));
     const esgv = E.esg === null ? 0 : E.esg;
-    const nMes = c4.tarMin * p.eco * (1 + esgv) * f;           // conta normal mensal reajustada (todas as economias residenciais)
+    const nMes = (c4.tarMin + esgv) * p.eco;           // conta normal mensal (agua + esgoto por economia, ja reajustada)
     const iS = c4.metodo === 'individual' ? (inad === null ? c4.inadProj / 100 : inad) : c4.inadProj / 100;
     const shift = c4.inadIgual ? 0 : (c4.inadPos - c4.inadProj) / 100;
     const iC = c4.metodo === 'individual' ? Math.min(1, Math.max(0, iS + shift)) : (c4.inadIgual ? c4.inadProj : c4.inadPos) / 100;
-    U.push({ p, nval, dentro, acima: nval - dentro, zero, vmax, avg, ader, esg: E.esg, esgCls: E.cls, inad, et, man, K, chave, gord, nMes, socMes: nMes * (1 - d), iS, iC, sel: false });
+    U.push({ p, nval, dentro, acima: nval - dentro, zero, vmax, avg, ader, esg: E.esg, esgCls: E.cls, inad, et, man, K, chave, gord, tier, sub, origem, elig, nMes, socMes: nMes * (1 - d), iS, iC, sel: false });
     for (let k = 0; k < 8; k++) if (et === 0 || et > k) wf[k]++;
   }
   const cand = U.filter(u => u.gord !== null);
-  cand.sort((a, b) => a.gord - b.gord || a.chave - b.chave || a.p.seq - b.p.seq);
+  cand.sort((a, b) => a.gord - b.gord || a.tier - b.tier || a.sub - b.sub || a.p.seq - b.p.seq);
   let ac = 0;
   cand.forEach((u, k) => { u.ordem = k + 1; u.antes = Math.round(ac * 1e6) / 1e6; ac += q * u.p.eco; });
   for (const u of cand) u.sel = u.antes < need;
   for (const u of U) {
     u.motivo = u.sel ? (u.man === 'IN' ? 'Selecionada: inclusão manual' : 'Selecionada pela ordem de prioridade')
       : u.man === 'OUT' ? 'Excluída manualmente'
-        : u.et > 0 ? 'Fora do perfil: ' + MOT4[u.et]
-          : 'Apta, fora da meta (excedente)';
+        : !u.elig ? (u.et === 7 || u.esgCls === '?' ? 'Fora: esgoto ativo a validar' : 'Fora do perfil: ' + MOT4[u.et])
+          : 'Elegível, fora da meta (excedente)';
   }
   const M = c4.mesImpl;
   const sel = cand.filter(u => u.sel);
@@ -422,9 +428,12 @@ function run4(R, c, c4, manual) {
     return { L, iguais, igAn: -A.N * d * q * (1 - l) * 12, posVar, pvAn: A.N * ((1 - d * q) * (1 - l) - (1 - c4.inadProj / 100)) * 12 };
   });
   // universo
-  const apt = U.filter(u => u.et === 0), aptEco = apt.reduce((a, u) => a + u.p.eco, 0);
+  const apt = U.filter(u => u.elig), aptEco = apt.reduce((a, u) => a + u.p.eco, 0);
+  const perfOk = U.filter(u => u.et === 0), perfOkEco = perfOk.reduce((a, u) => a + u.p.eco, 0);
+  const orig = o => { const L = sel.filter(u => u.origem === o); return { lig: L.length, eco: L.reduce((a, u) => a + u.p.eco, 0) }; };
   const aptEcoTS = aptEco * q;
   const uni = {
+    perfLig: perfOk.length, perfEco: perfOkEco, e2: orig('Estudo 2'), comp: orig('Complemento de ativas'), acimaLim: sel.filter(u => u.avg > lim).reduce((a, u) => a + u.p.eco, 0),
     total: U.length, totalEco: U.reduce((a, u) => a + u.p.eco, 0), wf, aptLig: apt.length, aptEco, need,
     maxSel: Math.min(need, aptEcoTS), potencial: c.tsHoje + Math.min(aptEcoTS + 0, 1e12), selLig: A.lig, selEco: A.eco, selTS: A.ecoTS,
     falta: Math.max(0, need - A.ecoTS), ating: (c.tsHoje + A.ecoTS) / c.metaTotal, baseFinal: c.tsHoje + A.ecoTS
@@ -550,29 +559,29 @@ function tabM(rows,M){
 }
 function kv(items){return '<div class="kvg">'+items.map(([k,v])=>'<div><span>'+k+'</span><b>'+v+'</b></div>').join('')+'</div>'}
 function memE4(c,c4){
-  const f=1+c.reajuste/100,d=c.desconto/100,iC=(c4.inadIgual?c4.inadProj:c4.inadPos)/100;
-  const ex=2;return [0,c4.esgCol/100,c4.esgTrat/100].map(e=>{const agua=c4.tarMin*ex,esg=agua*e,tot=agua+esg,rj=tot*(f-1),nor=tot+rj,ds=-nor*d,soc=nor+ds;return {agua,esg,tot,rj,nor,ds,soc,red:soc-nor,an:nor*(1-c4.inadProj/100),as:soc*(1-iC),ra:soc*(1-iC)-nor*(1-c4.inadProj/100)}})}
+  const d=c.desconto/100,iC=(c4.inadIgual?c4.inadProj:c4.inadPos)/100,ex=2;
+  return [0,c4.esgCol,c4.esgTrat].map(e=>{const un=c4.tarMin+e,nor=un*ex,ds=-nor*d,soc=nor+ds;return {agua:c4.tarMin,esg:e,un,nor,ds,soc,red:soc-nor,an:nor*(1-c4.inadProj/100),as:soc*(1-iC),ra:soc*(1-iC)-nor*(1-c4.inadProj/100)}})}
 // ---------- Estudo 4
 function panelE4(O){
   const u=O.uni,A=O.A,M=O.M,mon=O.mon,tot=O.tot,an=O.an,sel=O.sel;
   const meta=u.falta>0;
-  const read='<div class="read '+(meta?'warn':'good')+'"><p><b>'+(u.faltaPot>0?'Os clientes ativos que atendem aos critérios não bastam para chegar a '+int(C.metaTotal)+' economias.':'Os clientes ativos que atendem aos critérios cobrem a meta de '+int(C.metaTotal)+' economias.')+'</b> '+int(u.aptLig)+' ligações ('+int(u.aptEco)+' economias) passam por todos os critérios. Somadas às '+int(C.tsHoje)+' economias de hoje, o potencial é de <b>'+int(u.potencial)+' economias ('+fp(u.atingPot,1)+' da meta)</b>'+(u.faltaPot>0?', e faltam <b>'+int(u.faltaPot)+'</b>. Nenhum critério é flexibilizado para completar a meta.':'.')+'</p>'+
-   '<p>Com toda a carteira selecionada entrando na tarifa social em <b>'+MESN[M-1]+' de 2027</b>, o faturamento de 2027 cai <b class="neg">'+brl(-tot.impF)+'</b> e a arrecadação cai <b class="neg">'+brl(-tot.impA)+'</b>. Depois da implantação completa, a perda recorrente de arrecadação é de <b class="neg">'+brl(-an.redA)+' por ano</b>. Como o estudo usa só ativas, não há recuperação de cortadas e nenhum ganho compensa a redução tarifária.</p>'+
-   '<p class="note" style="margin:0">Hipótese do estudo: os clientes selecionados permanecem dentro do limite de '+C.limite+' m³ por economia depois da implantação. Não é garantia de comportamento futuro.</p></div>';
+  const read='<div class="read '+(meta?'warn':'good')+'"><p><b>'+(u.faltaPot>0?'As ativas não bastam para chegar a '+int(C.metaTotal)+' economias.':'As ativas cobrem a meta de '+int(C.metaTotal)+' economias.')+'</b> A carteira reúne '+int(u.e2.lig)+' ligações ('+int(u.e2.eco)+' economias) do estudo 2 e mais '+int(u.comp.lig)+' ligações ('+int(u.comp.eco)+' economias) do restante das ativas: '+int(A.lig)+' ligações e '+int(A.eco)+' economias. Somadas às '+int(C.tsHoje)+' de hoje, a base vai a <b>'+int(u.baseFinal)+' economias ('+fp(u.ating,1)+' da meta)</b>'+(u.falta>0?', e faltam <b>'+int(u.falta)+'</b>.':'.')+'</p>'+
+   '<p>Com toda a carteira entrando na tarifa social em <b>'+MESN[M-1]+' de 2027</b>, a redução de faturamento acumulada no ano é de <b class="neg">'+brl(-tot.impF)+'</b> e a arrecadação cai <b class="neg">'+brl(-tot.impA)+'</b>. Com os 12 meses de efeito, a perda recorrente de arrecadação é de <b class="neg">'+brl(-an.redA)+' por ano</b>. Como o estudo usa só ativas, não há recuperação de cortadas e nenhum ganho compensa a redução tarifária.</p>'+
+   '<p class="note" style="margin:0">'+(C4.usarFiltros?'Hipótese: os clientes selecionados permanecem dentro do limite de '+C.limite+' m³ por economia depois da implantação.':'Os critérios de perfil estão desligados: o desconto vale para toda a conta, inclusive de '+int(u.acimaLim)+' economias selecionadas com consumo médio acima de '+C.limite+' m³.')+'</p></div>';
   const kp=[['Ligações selecionadas',int(A.lig),'de '+int(u.aptLig)+' aptas'],['Novas economias',int(A.ecoTS),'meta: '+int(u.need)],['Base total depois da implantação',int(u.baseFinal),fp(u.ating,1)+' da meta'],['Impacto no faturamento em 2027',brl(tot.impF),'implantação em '+MESES[M-1]],['Impacto na arrecadação em 2027',brl(tot.impA),'inadimplência '+fp(tot.inadC)],['Impacto anual recorrente (arrecadação)',brl(an.redA),'12 meses de efeito']];
   const kpis='<div class="kpis">'+kp.map(([l,v,n],i)=>'<div class="kpi"><div class="l">'+l+'</div><div class="v '+(i>=3?'neg':'')+'">'+v+'</div><div class="n">'+n+'</div></div>').join('')+'</div>';
-  const prem='<div class="card"><h3>A · Objetivo e premissas</h3><p class="sub">Meta atendida só com ligações ativas, sem recuperar cortadas. Toda a carteira selecionada passa para a tarifa social no mês escolhido. O faturamento vem da tarifa mínima, não do histórico de faturamento. Altere as premissas ao lado, no grupo «Estudo 4».</p>'+
-   kv([['Meta institucional',int(C.metaTotal)+' eco'],['Economias hoje',int(C.tsHoje)+' eco'],['Novas economias necessárias',int(u.need)+' eco'],['Tarifa mínima atual',brl2(C4.tarMin)],['Reajuste de 2027',C.reajuste.toLocaleString('pt-BR',{maximumFractionDigits:4})+'%'+' (aplicado uma vez)'],['Tarifa mínima normal de 2027',brl2(O.tarN)],['Desconto da tarifa social',C.desconto+'%'],['Tarifa mínima social de 2027',brl2(O.tarS)],['Limite de consumo',C.limite+' m³/eco'],['Esgoto coletado / tratado',C4.esgCol+'% / '+C4.esgTrat+'%'],['Aderência mínima ao limite',C4.aderMin+'% dos meses'],['Inadimplência máxima p/ seleção',C4.inadMaxSel+'%'],['Inadimplência projetada',C4.inadProj+'%'+(C4.inadIgual?'':' → '+C4.inadPos+'% depois')],['Método de projeção',C4.metodo==='comum'?'percentual comum':'índice individual'],['Mês de implantação',MESN[M-1]],['Cadastros efetivados',C4.efetiv+'%']])+'</div>';
+  const prem='<div class="card"><h3>A · Objetivo e premissas</h3><p class="sub">Meta atendida só com ligações ativas, sem recuperar cortadas: primeiro as ativas do estudo 2, depois o restante das ativas, na ordem de prioridade. Toda a carteira passa para a tarifa social no mês escolhido. O faturamento vem do valor por economia (água ou água + esgoto), não do histórico de faturamento. Altere as premissas ao lado, no grupo «Estudo 4».</p>'+
+   kv([['Meta institucional',int(C.metaTotal)+' eco'],['Economias hoje',int(C.tsHoje)+' eco'],['Novas economias necessárias',int(u.need)+' eco'],['Água por economia (já reajustada)',brl2(C4.tarMin)],['Água + esgoto coletado',brl2(C4.tarMin+C4.esgCol)],['Água + esgoto tratado',brl2(C4.tarMin+C4.esgTrat)],['Desconto da tarifa social',C.desconto+'%'],['Conta social: água / coletado / tratado',brl2(C4.tarMin*(1-C.desconto/100))+' / '+brl2((C4.tarMin+C4.esgCol)*(1-C.desconto/100))+' / '+brl2((C4.tarMin+C4.esgTrat)*(1-C.desconto/100))],['Limite de consumo',C.limite+' m³/eco'],['Critérios de perfil na seleção',C4.usarFiltros?'ligados':'desligados'],['Inadimplência projetada',C4.inadProj+'%'+(C4.inadIgual?'':' → '+C4.inadPos+'% depois')],['Método de projeção',C4.metodo==='comum'?'percentual comum':'índice individual'],['Mês de implantação',MESN[M-1]],['Cadastros efetivados',C4.efetiv+'%']])+'</div>';
   const wfl=['Ativas que atendem aos filtros cadastrais (residencial, normal, sem tarifa social, até '+C.ecoMax+' economias)','1 · Histórico de consumo suficiente (mín. '+C4.minMeses+' meses válidos)','2 · Consumo médio maior que zero','3 · Consumo médio dentro de '+C.limite+' m³/eco','4 · Aderência ao limite ≥ '+C4.aderMin+'%','5 · Com histórico financeiro','6 · Inadimplência histórica ≤ '+C4.inadMaxSel+'%','7 · Percentual de esgoto identificado'];
   const mx=u.wf[0];
   const funil='<div class="tw"><table><thead><tr><th>Etapa do funil</th><th>Ligações</th><th></th><th>Saíram</th></tr></thead><tbody>'+u.wf.map((v,k)=>'<tr><td>'+wfl[k]+'</td><td>'+int(v)+'</td><td style="min-width:140px"><div class="stack" style="height:10px"><div style="width:'+(v/mx*100)+'%;background:var(--g1)"></div></div></td><td class="'+(k?'neg':'')+'">'+(k?'−'+int(u.wf[k-1]-v):'')+'</td></tr>').join('')+'</tbody></table></div>';
-  const ating='<div class="tw"><table><tbody>'+[['Ligações que atendem aos critérios',int(u.aptLig)],['Economias que atendem aos critérios',int(u.aptEco)],['Quantidade máxima de economias que podem ser selecionadas',int(u.maxSel)],['Total potencial de economias com tarifa social na concessão',int(u.potencial)],['Quantidade faltante para atingir a meta',int(u.faltaPot)],['Percentual de atingimento da meta (potencial)',fp(u.atingPot,1)],['Ligações selecionadas / economias esperadas',int(A.lig)+' / '+int(A.ecoTS)],['Base total depois da implantação',int(u.baseFinal)+' ('+fp(u.ating,1)+')'],['Déficit em relação à meta',int(u.falta)]].map(r=>'<tr><td>'+r[0]+'</td><td><b>'+r[1]+'</b></td></tr>').join('')+'</tbody></table></div>';
-  const seg='<div class="tw"><table><thead><tr><th>Segregadas para avaliação</th><th>Ligações</th><th>Economias</th></tr></thead><tbody>'+O.seg.map(s=>'<tr><td>'+s.nome+'</td><td>'+int(s.lig)+'</td><td>'+int(s.eco)+'</td></tr>').join('')+'<tr><td>Aptas fora da meta (excedente)</td><td>'+int(O.U.filter(x=>x.et===0&&!x.sel).length)+'</td><td>'+int(O.U.filter(x=>x.et===0&&!x.sel).reduce((a,x)=>a+x.p.eco,0))+'</td></tr></tbody></table></div>';
+  const ating='<div class="tw"><table><tbody>'+[['Ligações elegíveis para a seleção',int(u.aptLig)],['Economias elegíveis para a seleção',int(u.aptEco)],['Quantidade máxima de economias que podem ser selecionadas',int(u.maxSel)],['Total potencial de economias com tarifa social na concessão',int(u.potencial)],['Quantidade faltante para atingir a meta',int(u.faltaPot)],['Percentual de atingimento da meta (potencial)',fp(u.atingPot,1)],['Ligações selecionadas / economias esperadas',int(A.lig)+' / '+int(A.ecoTS)],['Do estudo 2 (ligações / economias)',int(u.e2.lig)+' / '+int(u.e2.eco)],['Restante das ativas (ligações / economias)',int(u.comp.lig)+' / '+int(u.comp.eco)],['Base total depois da implantação',int(u.baseFinal)+' ('+fp(u.ating,1)+')'],['Déficit em relação à meta',int(u.falta)]].map(r=>'<tr><td>'+r[0]+'</td><td><b>'+r[1]+'</b></td></tr>').join('')+'</tbody></table></div>';
+  const seg='<div class="tw"><table><thead><tr><th>Não atendem ao critério de perfil'+(C4.usarFiltros?'':' (informativo)')+'</th><th>Ligações</th><th>Economias</th></tr></thead><tbody>'+O.seg.map(s=>'<tr><td>'+s.nome+'</td><td>'+int(s.lig)+'</td><td>'+int(s.eco)+'</td></tr>').join('')+'<tr><td>Elegíveis fora da meta (excedente)</td><td>'+int(O.U.filter(x=>x.elig&&!x.sel&&x.man!=='OUT').length)+'</td><td>'+int(O.U.filter(x=>x.elig&&!x.sel&&x.man!=='OUT').reduce((a,x)=>a+x.p.eco,0))+'</td></tr></tbody></table></div>';
   const esgC={A:0,B:0,C:0,'?':0};sel.forEach(x=>esgC[x.esgCls]++);
   const perfil=kv([['Consumo médio por economia',NF1.format(O.perfil.avg)+' m³'],['Inadimplência histórica (ponderada pela conta)',fp(O.perfil.inadHist)],['Só água',int(esgC.A)+' lig.'],['Água e esgoto coletado',int(esgC.B)+' lig.'],['Água e esgoto tratado',int(esgC.C)+' lig.'],['Esgoto ativo a validar',int(esgC['?'])+' lig.']]);
-  const uni='<div class="card"><h3>B · Universo disponível e clientes selecionados</h3><p class="sub">Os clientes passam por sete critérios em sequência. Quem não atende fica segregado, com o motivo. A lista nominal está na aba «Estudo 4 · Lista».</p>'+funil+'<div class="row2" style="margin-top:14px"><div>'+ating+'</div><div>'+seg+'</div></div><h4 style="margin:14px 0 6px;font-size:13px">Perfil da carteira selecionada</h4>'+perfil+'</div>';
-  const mm=memE4(C,C4);const mr=[['Tarifa mínima atual por economia',m=>brl2(C4.tarMin)],['Quantidade de economias',m=>'2'],['Valor de água',(m,i)=>brl2(m.agua)],['Valor de esgoto',(m,i)=>brl2(m.esg)],['Valor total antes do reajuste',m=>brl2(m.tot)],['Reajuste tarifário de 2027',m=>brl2(m.rj)],['Valor normal reajustado',m=>brl2(m.nor)],['Desconto de tarifa social',m=>brl2(m.ds)],['Valor da conta social',m=>brl2(m.soc)],['Redução no faturamento',m=>brl2(m.red)],['Arrecadação normal projetada',m=>brl2(m.an)],['Arrecadação social projetada',m=>brl2(m.as)],['Redução na arrecadação',m=>brl2(m.ra)]];
-  const memo='<div class="card"><h3>C · Memória de cálculo tarifária</h3><p class="sub">Exemplo de uma ligação com 2 economias, calculado com as premissas atuais. O esgoto só soma quando a situação do esgoto é ATIVA. O desconto incide sobre o total de água e esgoto. O reajuste de 2027 entra uma única vez.</p><div class="tw"><table><thead><tr><th>Etapa</th><th>Só água</th><th>Esgoto '+C4.esgCol+'%</th><th>Esgoto '+C4.esgTrat+'%</th></tr></thead><tbody>'+mr.map(([l,fn],i)=>'<tr'+([6,8].includes(i)?' class="tot"':'')+'><td>'+l+'</td>'+mm.map(m=>'<td>'+fn(m)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></div>';
+  const uni='<div class="card"><h3>B · Universo disponível e clientes selecionados</h3><p class="sub">Ativas que atendem aos filtros cadastrais, na ordem de entrada: estudo 2 primeiro, depois o restante. O funil de perfil abaixo é informativo com os critérios desligados (padrão): mostra quantas ativas atenderiam a cada critério. A lista nominal está na aba «Estudo 4 · Lista».</p>'+funil+'<div class="row2" style="margin-top:14px"><div>'+ating+'</div><div>'+seg+'</div></div><h4 style="margin:14px 0 6px;font-size:13px">Perfil da carteira selecionada</h4>'+perfil+'</div>';
+  const mm=memE4(C,C4);const mr=[['Água por economia',m=>brl2(m.agua)],['Esgoto somado por economia',m=>brl2(m.esg)],['Valor normal por economia',m=>brl2(m.un)],['Quantidade de economias da ligação',m=>'2'],['Conta normal da ligação',m=>brl2(m.nor)],['Desconto de tarifa social',m=>brl2(m.ds)],['Conta social da ligação',m=>brl2(m.soc)],['Redução no faturamento',m=>brl2(m.red)],['Arrecadação normal projetada',m=>brl2(m.an)],['Arrecadação social projetada',m=>brl2(m.as)],['Redução na arrecadação',m=>brl2(m.ra)]];
+  const memo='<div class="card"><h3>C · Memória de cálculo tarifária</h3><p class="sub">Exemplo de uma ligação com 2 economias, calculado com as premissas atuais. O esgoto só soma quando a situação do esgoto é ATIVA. O desconto incide sobre o total de água e esgoto. Os valores já incluem o reajuste de 2027.</p><div class="tw"><table><thead><tr><th>Etapa</th><th>Só água</th><th>Esgoto coletado (+'+brl2(C4.esgCol)+')</th><th>Esgoto tratado (+'+brl2(C4.esgTrat)+')</th></tr></thead><tbody>'+mr.map(([l,fn],i)=>'<tr'+([4,6].includes(i)?' class="tot"':'')+'><td>'+l+'</td>'+mm.map(m=>'<td>'+fn(m)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></div>';
   const rowsM=[['Ligações selecionadas',mon.lig,'n',null],['Economias selecionadas',mon.eco,'n',null],['Novas economias cadastradas',mon.novas,'n'],['Economias cadastradas acumuladas',mon.acum,'n',mon.acum[11]],['Base total de tarifa social',mon.base,'n',mon.base[11]],['Faturamento sem implantação',mon.fatSem,'n',tot.fatSem],['Faturamento com implantação',mon.fatCom,'n',tot.fatCom],['Redução mensal de faturamento',mon.redF,'eff',tot.impF,1],['Redução acumulada de faturamento',mon.redFA,'eff',mon.redFA[11]],['Arrecadação sem implantação',mon.arrSem,'n',tot.arrSem],['Arrecadação com implantação',mon.arrCom,'n',tot.arrCom],['Impacto mensal na arrecadação',mon.impA,'eff',tot.impA,1],['Impacto acumulado na arrecadação',mon.impAA,'eff',mon.impAA[11]],['Inadimplência sem implantação',mon.inadS,'pct',tot.inadS],['Inadimplência com implantação',mon.inadC,'pct',tot.inadC],['Saldo em aberto projetado, sem implantação (acumulado)',mon.saldoS,'n',mon.saldoS[11]],['Saldo em aberto projetado, com implantação (acumulado)',mon.saldoC,'n',mon.saldoC[11]]];
   const ch=(t,o)=>chartCombo(Object.assign({title:t,h:260,ml:78,fmtL:v=>int(v)},o));
   const mk=M-1;
@@ -593,19 +602,19 @@ function panelE4(O){
 let L4={s:'S',e:'',b:'',q:'',pg:0};
 function panelLig4(O){
   const bs=[...new Set(O.U.map(u=>u.p.bairro))].sort();
-  return '<div class="card"><h3>Estudo 4 · Lista de ligações</h3><p class="sub">Todas as ligações ativas que atendem aos filtros cadastrais obrigatórios, com o motivo da seleção ou exclusão e o impacto individual. O ajuste manual não viola os filtros cadastrais: INCLUIR coloca a ligação na frente da fila mesmo fora do perfil de consumo e de inadimplência; EXCLUIR a retira. O consolidado do estudo é a soma das ligações selecionadas.</p>'+
-  '<div class="filters"><select id="m_s" aria-label="Situação"><option value="S">Selecionadas</option><option value="A">Aptas fora da meta</option><option value="N">Fora do perfil (segregadas)</option><option value="T">Todas</option></select><select id="m_e" aria-label="Motivo"><option value="">Todos os motivos</option>'+MOT4.slice(1).map((m,i)=>'<option value="'+(i+1)+'">'+m+'</option>').join('')+'</select><select id="m_b" aria-label="Bairro"><option value="">Todos os bairros</option>'+bs.map(b=>'<option>'+b+'</option>').join('')+'</select><input id="m_q" type="search" placeholder="Matrícula ou rua"></div><div id="m_out"></div><p class="note">Ajustes manuais ativos: <b id="m_nm">0</b>. <button type="button" id="m_clr">Limpar ajustes</button></p></div>';
+  return '<div class="card"><h3>Estudo 4 · Lista de ligações</h3><p class="sub">Todas as ligações ativas que atendem aos filtros cadastrais obrigatórios, com o motivo da seleção ou exclusão e o impacto individual. O ajuste manual não viola os filtros cadastrais: INCLUIR coloca a ligação na frente da fila; EXCLUIR a retira. A ordem de entrada é: ativas do estudo 2, depois o restante das ativas. O consolidado do estudo é a soma das ligações selecionadas.</p>'+
+  '<div class="filters"><select id="m_s" aria-label="Situação"><option value="S">Selecionadas</option><option value="A">Elegíveis fora da meta</option><option value="N">Fora do perfil (segregadas)</option><option value="T">Todas</option></select><select id="m_e" aria-label="Motivo"><option value="">Todos os motivos</option>'+MOT4.slice(1).map((m,i)=>'<option value="'+(i+1)+'">'+m+'</option>').join('')+'</select><select id="m_b" aria-label="Bairro"><option value="">Todos os bairros</option>'+bs.map(b=>'<option>'+b+'</option>').join('')+'</select><input id="m_q" type="search" placeholder="Matrícula ou rua"></div><div id="m_out"></div><p class="note">Ajustes manuais ativos: <b id="m_nm">0</b>. <button type="button" id="m_clr">Limpar ajustes</button></p></div>';
 }
 function listaOut4(O){
-  const f=O.U.filter(u=>(L4.s==='T'||(L4.s==='S'&&u.sel)||(L4.s==='A'&&!u.sel&&u.et===0&&u.man!=='OUT')||(L4.s==='N'&&u.et>0&&!u.sel))&&(!L4.e||u.et==L4.e)&&(!L4.b||u.p.bairro===L4.b)&&(!L4.q||u.p.mat.includes(L4.q)||u.p.logr.toLowerCase().includes(L4.q.toLowerCase())));
+  const f=O.U.filter(u=>(L4.s==='T'||(L4.s==='S'&&u.sel)||(L4.s==='A'&&!u.sel&&u.elig&&u.man!=='OUT')||(L4.s==='N'&&u.et>0&&!u.sel))&&(!L4.e||u.et==L4.e)&&(!L4.b||u.p.bairro===L4.b)&&(!L4.q||u.p.mat.includes(L4.q)||u.p.logr.toLowerCase().includes(L4.q.toLowerCase())));
   f.sort((a,b)=>(a.ordem||1e9)-(b.ordem||1e9)||a.p.seq-b.p.seq);
   const per=100,pages=Math.max(1,Math.ceil(f.length/per));L4.pg=Math.min(L4.pg,pages-1);
   const eco=f.reduce((s,u)=>s+u.p.eco,0);
   const esgT=u=>u.esgCls==='A'?'Só água':u.esgCls==='B'?'Água + esgoto coletado':u.esgCls==='C'?'Água + esgoto tratado':'Validar esgoto';
-  const rows=f.slice(L4.pg*per,L4.pg*per+per).map(u=>'<tr><td>'+(u.ordem||'—')+'</td><td>'+u.p.mat+'</td><td>'+u.p.bairro+'</td><td>'+u.p.logr+'</td><td>'+esgT(u)+'</td><td>'+u.p.eco+'</td><td>'+(u.avg<0?'—':NF1.format(u.avg))+'</td><td>'+(u.nval?NF1.format(u.vmax):'—')+'</td><td>'+u.nval+'</td><td>'+u.dentro+' / '+u.acima+' / '+u.zero+'</td><td>'+(u.ader==null?'—':fp(u.ader,0))+'</td><td>'+(u.inad==null?'—':fp(u.inad))+'</td><td>'+(u.p.indSem?'—':fp(u.p.ind))+'</td><td>'+brl2(C4.tarMin*(1+(u.esg||0)))+'</td><td>'+brl2(u.nMes)+'</td><td>'+brl2(u.socMes)+'</td><td class="neg">'+(u.sel?brl2(-u.redMes):'—')+'</td><td class="neg">'+(u.sel?sg(u.impArrMes):'—')+'</td><td>'+(u.sel?MESES[O.M-1]:'—')+'</td><td class="neg">'+(u.sel?sg(u.imp27A):'—')+'</td><td class="neg">'+(u.sel?sg(u.impAnA):'—')+'</td><td style="white-space:normal;min-width:240px">'+u.motivo+'</td><td><select data-m="'+u.p.mat+'" aria-label="Ajuste manual"><option value="">—</option><option value="IN"'+(MAN4[u.p.mat]==='IN'?' selected':'')+'>Incluir</option><option value="OUT"'+(MAN4[u.p.mat]==='OUT'?' selected':'')+'>Excluir</option></select></td></tr>').join('');
-  $('#m_out').innerHTML='<p class="note" style="margin:0 0 8px"><b>'+int(f.length)+'</b> ligações · <b>'+int(eco)+'</b> economias · página '+(L4.pg+1)+' de '+pages+'</p><div class="tw"><table class="lst4"><thead><tr><th>Ordem</th><th>Matrícula</th><th>Bairro</th><th>Logradouro</th><th>Esgoto</th><th>Eco</th><th>m³/eco médio</th><th>m³/eco máx.</th><th>Meses válidos</th><th>Dentro / acima / zero</th><th>Aderência</th><th>Inad. histórica</th><th>Índice de recebimento</th><th>Tarifa mínima aplicada</th><th>Conta normal mensal</th><th>Conta social mensal</th><th>Redução mensal de faturamento</th><th>Impacto mensal na arrecadação</th><th>Mês de implantação</th><th>Impacto em 2027 (arrec.)</th><th>Impacto anualizado (arrec.)</th><th>Motivo da seleção ou exclusão</th><th>Ajuste manual</th></tr></thead><tbody>'+rows+'</tbody></table></div><div class="filters" style="margin-top:12px"><button type="button" id="m_prev">Anterior</button><button type="button" id="m_next">Próxima</button><button type="button" class="pri" id="m_copy">Copiar lista filtrada</button></div>';
+  const rows=f.slice(L4.pg*per,L4.pg*per+per).map(u=>'<tr><td>'+(u.ordem||'—')+'</td><td>'+u.p.mat+'</td><td>'+u.p.bairro+'</td><td>'+u.p.logr+'</td><td>'+esgT(u)+'</td><td>'+u.p.eco+'</td><td>'+(u.avg<0?'—':NF1.format(u.avg))+'</td><td>'+(u.nval?NF1.format(u.vmax):'—')+'</td><td>'+u.nval+'</td><td>'+u.dentro+' / '+u.acima+' / '+u.zero+'</td><td>'+(u.ader==null?'—':fp(u.ader,0))+'</td><td>'+(u.inad==null?'—':fp(u.inad))+'</td><td>'+(u.p.indSem?'—':fp(u.p.ind))+'</td><td>'+brl2(C4.tarMin+(u.esg||0))+'</td><td>'+brl2(u.nMes)+'</td><td>'+brl2(u.socMes)+'</td><td class="neg">'+(u.sel?brl2(-u.redMes):'—')+'</td><td class="neg">'+(u.sel?sg(u.impArrMes):'—')+'</td><td>'+(u.sel?MESES[O.M-1]:'—')+'</td><td class="neg">'+(u.sel?sg(u.imp27A):'—')+'</td><td class="neg">'+(u.sel?sg(u.impAnA):'—')+'</td><td style="white-space:normal;min-width:240px">'+u.motivo+'</td><td><select data-m="'+u.p.mat+'" aria-label="Ajuste manual"><option value="">—</option><option value="IN"'+(MAN4[u.p.mat]==='IN'?' selected':'')+'>Incluir</option><option value="OUT"'+(MAN4[u.p.mat]==='OUT'?' selected':'')+'>Excluir</option></select></td></tr>').join('');
+  $('#m_out').innerHTML='<p class="note" style="margin:0 0 8px"><b>'+int(f.length)+'</b> ligações · <b>'+int(eco)+'</b> economias · página '+(L4.pg+1)+' de '+pages+'</p><div class="tw"><table class="lst4"><thead><tr><th>Ordem</th><th>Matrícula</th><th>Bairro</th><th>Logradouro</th><th>Esgoto</th><th>Eco</th><th>m³/eco médio</th><th>m³/eco máx.</th><th>Meses válidos</th><th>Dentro / acima / zero</th><th>Aderência</th><th>Inad. histórica</th><th>Índice de recebimento</th><th>Valor normal por economia</th><th>Conta normal mensal</th><th>Conta social mensal</th><th>Redução mensal de faturamento</th><th>Impacto mensal na arrecadação</th><th>Mês de implantação</th><th>Impacto em 2027 (arrec.)</th><th>Impacto anualizado (arrec.)</th><th>Motivo da seleção ou exclusão</th><th>Ajuste manual</th></tr></thead><tbody>'+rows+'</tbody></table></div><div class="filters" style="margin-top:12px"><button type="button" id="m_prev">Anterior</button><button type="button" id="m_next">Próxima</button><button type="button" class="pri" id="m_copy">Copiar lista filtrada</button></div>';
   $('#m_prev').onclick=()=>{L4.pg=Math.max(0,L4.pg-1);listaOut4(O)};$('#m_next').onclick=()=>{L4.pg=Math.min(pages-1,L4.pg+1);listaOut4(O)};
-  $('#m_copy').onclick=async()=>{const csv=['ordem;matricula;bairro;logradouro;categoria;tipo;sit_agua;tipo_conta;economias;vol_medio_lig;vol_medio_eco;vol_max_eco;meses_validos;meses_dentro;meses_acima;meses_zero;aderencia;inad_historica;indice_recebimento;tarifa_minima_aplicada;conta_normal_mensal;conta_social_mensal;reducao_mensal_fat;arrec_normal_mensal;arrec_social_mensal;impacto_mensal_arrec;mes_implantacao;impacto_2027_fat;impacto_2027_arrec;impacto_anual_fat;impacto_anual_arrec;motivo'].concat(f.map(u=>[u.ordem||'',u.p.mat,u.p.bairro,u.p.logr,'RESIDENCIAL','NORMAL','ATIVA',esgT(u),u.p.eco,'',u.avg<0?'':u.avg.toFixed(2),u.nval?u.vmax.toFixed(2):'',u.nval,u.dentro,u.acima,u.zero,u.ader==null?'':u.ader.toFixed(4),u.inad==null?'':u.inad.toFixed(4),u.p.indSem?'':u.p.ind.toFixed(4),(C4.tarMin*(1+(u.esg||0))).toFixed(4),u.nMes.toFixed(2),u.socMes.toFixed(2),u.sel?u.redMes.toFixed(2):'',u.sel?u.arrSemMes.toFixed(2):'',u.sel?u.arrComMes.toFixed(2):'',u.sel?u.impArrMes.toFixed(2):'',u.sel?O.M:'',u.sel?u.imp27F.toFixed(2):'',u.sel?u.imp27A.toFixed(2):'',u.sel?u.impAnF.toFixed(2):'',u.sel?u.impAnA.toFixed(2):'',u.motivo].join(';'))).join('\n');try{await navigator.clipboard.writeText(csv);$('#m_copy').textContent='Copiado ('+f.length+' linhas)'}catch(e){$('#m_copy').textContent='Não foi possível copiar'}};
+  $('#m_copy').onclick=async()=>{const csv=['ordem;matricula;bairro;logradouro;categoria;tipo;sit_agua;tipo_conta;economias;vol_medio_lig;vol_medio_eco;vol_max_eco;meses_validos;meses_dentro;meses_acima;meses_zero;aderencia;inad_historica;indice_recebimento;tarifa_minima_aplicada;conta_normal_mensal;conta_social_mensal;reducao_mensal_fat;arrec_normal_mensal;arrec_social_mensal;impacto_mensal_arrec;mes_implantacao;impacto_2027_fat;impacto_2027_arrec;impacto_anual_fat;impacto_anual_arrec;motivo'].concat(f.map(u=>[u.ordem||'',u.p.mat,u.p.bairro,u.p.logr,'RESIDENCIAL','NORMAL','ATIVA',esgT(u),u.p.eco,'',u.avg<0?'':u.avg.toFixed(2),u.nval?u.vmax.toFixed(2):'',u.nval,u.dentro,u.acima,u.zero,u.ader==null?'':u.ader.toFixed(4),u.inad==null?'':u.inad.toFixed(4),u.p.indSem?'':u.p.ind.toFixed(4),(C4.tarMin+(u.esg||0)).toFixed(4),u.nMes.toFixed(2),u.socMes.toFixed(2),u.sel?u.redMes.toFixed(2):'',u.sel?u.arrSemMes.toFixed(2):'',u.sel?u.arrComMes.toFixed(2):'',u.sel?u.impArrMes.toFixed(2):'',u.sel?O.M:'',u.sel?u.imp27F.toFixed(2):'',u.sel?u.imp27A.toFixed(2):'',u.sel?u.impAnF.toFixed(2):'',u.sel?u.impAnA.toFixed(2):'',u.motivo].join(';'))).join('\n');try{await navigator.clipboard.writeText(csv);$('#m_copy').textContent='Copiado ('+f.length+' linhas)'}catch(e){$('#m_copy').textContent='Não foi possível copiar'}};
   document.querySelectorAll('#m_out select[data-m]').forEach(el=>el.onchange=()=>{if(el.value)MAN4[el.dataset.m]=el.value;else delete MAN4[el.dataset.m];save();schedule()});
   $('#m_nm').textContent=Object.keys(MAN4).length;
 }
@@ -664,7 +673,7 @@ function quadro3(O){
   const T=s=>O.studies[s].G.T,Vd=s=>visao2(O.studies[s],s,O).D;
   const cols=[1,2,3].map(s=>({lig:T(s).lig,nov:T(s).ecoTS,base:C.tsHoje+T(s).ecoTS,avg:T(s).volN?T(s).volX/T(s).volN:0,inadH:T(s).fmad?1-T(s).amad/T(s).fmad:0,inadP:T(s).fatCom?(T(s).fatCom-T(s).arrCom)/T(s).fatCom:0,f27:Vd(s).totF,a27:Vd(s).totA,fa:T(s).fatCom-T(s).fatSem,aa:T(s).arrCom-T(s).arrSem}));
   cols.push({lig:O4.A.lig,nov:O4.A.ecoTS,base:O4.uni.baseFinal,avg:O4.perfil.avg,inadH:O4.perfil.inadHist,inadP:O4.an.inadC,f27:O4.tot.impF,a27:O4.tot.impA,fa:O4.an.redF,aa:O4.an.redA});
-  const L=[['Estratégia',['Recuperação das cortadas','Ampliação intermediária','Meta institucional (cortadas + ativas)','Somente ativas, tarifa mínima'],0],['Ligações selecionadas',c=>int(c.lig)],['Novas economias na tarifa social',c=>int(c.nov)],['Base total de tarifa social',c=>int(c.base)],['Consumo médio por economia (m³/mês)',c=>NF1.format(c.avg)],['Inadimplência histórica da carteira',c=>fp(c.inadH)],['Inadimplência projetada com a estratégia',c=>fp(c.inadP)],['Impacto no faturamento em 2027',c=>sg(c.f27),c=>c.f27],['Impacto na arrecadação em 2027',c=>sg(c.a27),c=>c.a27],['Impacto anualizado no faturamento',c=>sg(c.fa),c=>c.fa],['Impacto anualizado na arrecadação',c=>sg(c.aa),c=>c.aa]];
+  const L=[['Estratégia',['Recuperação das cortadas','Ampliação intermediária','Meta institucional (cortadas + ativas)','Somente ativas (estudo 2 + restante)'],0],['Ligações selecionadas',c=>int(c.lig)],['Novas economias na tarifa social',c=>int(c.nov)],['Base total de tarifa social',c=>int(c.base)],['Consumo médio por economia (m³/mês)',c=>NF1.format(c.avg)],['Inadimplência histórica da carteira',c=>fp(c.inadH)],['Inadimplência projetada com a estratégia',c=>fp(c.inadP)],['Impacto no faturamento em 2027',c=>sg(c.f27),c=>c.f27],['Impacto na arrecadação em 2027',c=>sg(c.a27),c=>c.a27],['Impacto anualizado no faturamento',c=>sg(c.fa),c=>c.fa],['Impacto anualizado na arrecadação',c=>sg(c.aa),c=>c.aa]];
   const cl=(l)=>l[2]?l[2]:null;
   const t='<div class="tw"><table><thead><tr><th>Indicador</th><th>Estudo 1</th><th>Estudo 2</th><th>Estudo 3</th><th>Estudo 4</th></tr></thead><tbody>'+L.map(l=>'<tr><td>'+l[0]+'</td>'+(l[2]===0?l[1].map(x=>'<td style="white-space:normal">'+x+'</td>').join(''):cols.map(c=>'<td class="'+(l[2]?cls(l[2](c)):'')+'">'+l[1](c)+'</td>').join(''))+'</tr>').join('')+'</tbody></table></div>';
   const h1=O5.main.h1,h2=O5.main.h2;
@@ -682,12 +691,12 @@ function panelVal4(){
   return '<div class="card"><h3>Conferências dos estudos 4 e 5</h3><div class="tw"><table><tbody>'+
    ck('Estudo 4: todas as ligações selecionadas estão com água ATIVA',sel.every(u=>u.p.sit===0))+
    ck('Estudo 4: nenhuma ligação com mais de '+C.ecoMax+' economias',sel.every(u=>u.p.qtd<=C.ecoMax))+
-   ck('Estudo 4: inadimplência histórica de todas as selecionadas ≤ '+C4.inadMaxSel+'%'+(man?' (inclusões manuais ignoradas)':''),sel.every(u=>u.man==='IN'||(u.inad!=null&&u.inad*100<=C4.inadMaxSel+1e-6)))+
-   ck('Estudo 4: consumo e aderência respeitam os limites'+(man?' (inclusões manuais ignoradas)':''),sel.every(u=>u.man==='IN'||(u.avg<=C.limite&&u.ader*100>=C4.aderMin-1e-6)))+
+   ck('Estudo 4: inadimplência histórica de todas as selecionadas ≤ '+C4.inadMaxSel+'%'+(man?' (inclusões manuais ignoradas)':''),!C4.usarFiltros||sel.every(u=>u.man==='IN'||(u.inad!=null&&u.inad*100<=C4.inadMaxSel+1e-6)),C4.usarFiltros?'':'Não se aplica: critérios de perfil desligados.')+
+   ck('Estudo 4: consumo e aderência respeitam os limites'+(man?' (inclusões manuais ignoradas)':''),!C4.usarFiltros||sel.every(u=>u.man==='IN'||(u.avg<=C.limite&&u.ader*100>=C4.aderMin-1e-6)),C4.usarFiltros?'':'Não se aplica: critérios de perfil desligados.')+ck('Estudo 4: as ativas do estudo 2 entram antes do restante',C4.usarFiltros||O.U.filter(u=>u.origem==='Estudo 2'&&u.elig&&u.man!=='OUT').every(u=>u.sel)||!sel.some(u=>u.origem!=='Estudo 2'))+
    ck('Estudo 4: inadimplência projetada independente da histórica (projetada '+C4.inadProj+'% × máxima '+C4.inadMaxSel+'%)',true,C4.metodo==='comum'?'Método: percentual comum.':'Método: índice individual de cada ligação.')+
-   ck('Estudo 4: faturamento pela tarifa mínima, não pelo histórico',sel.every(u=>Math.abs(u.nMes-C4.tarMin*u.p.eco*(1+(u.esg||0))*f1)<1e-6))+
+   ck('Estudo 4: faturamento pelo valor por economia, não pelo histórico',sel.every(u=>Math.abs(u.nMes-(C4.tarMin+(u.esg||0))*u.p.eco)<1e-6))+
    ck('Estudo 4: esgoto só onde a situação é ATIVA',sel.every(u=>u.esgCls==='A'?(u.esg||0)===0:true))+
-   ck('Estudo 4: reajuste aplicado uma única vez (tarifa normal = atual × (1 + reajuste))',Math.abs(O.tarN-C4.tarMin*f1)<1e-9)+
+   ck('Estudo 4: reajuste de 2027 já incluído no valor da água (não reaplicado)',Math.abs(O.tarN-C4.tarMin)<1e-9)+
    ck('Estudo 4: desconto sobre o valor total da conta',sel.every(u=>Math.abs(u.socMes-u.nMes*(1-C.desconto/100))<1e-6))+
    ck('Estudo 4: impacto zero antes do mês de implantação',mon.impA.slice(0,M-1).every(v=>Math.abs(v)<1e-6)&&mon.redF.slice(0,M-1).every(v=>Math.abs(v)<1e-6))+
    ck('Estudo 4: nenhum incremento por recuperação (impacto de faturamento sempre ≤ 0)',mon.redF.every(v=>v<=1e-9))+
@@ -743,9 +752,10 @@ const G4=(k,l,h,o)=>Object.assign({k:'c4_'+k,l,h,t:'n',get:()=>C4[k],set:v=>{C4[
 const G5=(k,l,h,o)=>Object.assign({k:'c5_'+k,l,h,t:'n',get:()=>C5.cen[C5.ativo][k],set:v=>{C5.cen[C5.ativo][k]=v}},o);
 const G5g=(k,l,h,o)=>Object.assign({k:'c5g_'+k,l,h,t:'n',get:()=>C5[k],set:v=>{C5[k]=v}},o);
 CAMPOS.push({g:'Estudo 4 · clientes ativos',f:[
- G4('tarMin','Tarifa mínima de água atual, por economia','Antes do reajuste de 2027. É a base do faturamento do estudo 4. Reajuste, desconto, limite de consumo e metas vêm dos grupos acima.',{min:0,step:.01,u:'R$/mês'}),
- G4('esgCol','Percentual tarifário de esgoto coletado','Só soma onde a situação do esgoto é ATIVA e a tarifa é de esgoto coletado.',{min:0,max:200,step:.1,u:'%'}),
- G4('esgTrat','Percentual tarifário de esgoto tratado','Só soma onde a situação do esgoto é ATIVA e a tarifa é de esgoto tratado.',{min:0,max:200,step:.1,u:'%'}),
+ G4('tarMin','Água por economia, já com o reajuste de 2027','Valor da tarifa mínima de água por economia (66,72). É a base do faturamento do estudo 4. Desconto, limite de consumo e metas vêm dos grupos acima.',{min:0,step:.01,u:'R$/mês'}),
+ G4('esgCol','Esgoto coletado (56,2%): valor somado à água','Por economia. Só soma onde a situação do esgoto é ATIVA e a tarifa é de esgoto coletado. Água + esgoto = 104,21.',{min:0,max:500,step:.01,u:'R$/mês'}),
+ {k:'c4_filtros',t:'c',l:'Aplicar critérios de perfil na seleção',h:'Desligado (padrão): entram as ativas do estudo 2 e depois o restante das ativas, na ordem de prioridade. Ligado: só entram ativas que atendem aos critérios abaixo (consumo, aderência, inadimplência).',get:()=>C4.usarFiltros,set:v=>{C4.usarFiltros=v}},
+ G4('esgTrat','Esgoto tratado (93,8%): valor somado à água','Por economia. Só soma onde a situação do esgoto é ATIVA e a tarifa é de esgoto tratado. Água + esgoto = 129,30.',{min:0,max:500,step:.01,u:'R$/mês'}),
  G4('aderMin','Aderência mínima ao limite de consumo','100% = todos os meses válidos dentro do limite (mais restritivo). Teste 90% ou 75%.',{min:0,max:100,step:5,u:'%'}),
  G4('minMeses','Meses mínimos com leitura válida','Ligações com menos meses ficam segregadas. Ausência de leitura não é consumo zero.',{min:1,max:12,step:1,u:'meses'}),
  G4('inadMaxSel','Inadimplência histórica máxima para seleção','Premissa 1. Só participam da seleção clientes com inadimplência histórica igual ou menor.',{min:0,max:100,step:1,u:'%'}),
@@ -755,7 +765,7 @@ CAMPOS.push({g:'Estudo 4 · clientes ativos',f:[
  {k:'c4_metodo',t:'s',l:'Método de projeção da inadimplência',h:'Comum: um percentual para toda a carteira. Individual: índice histórico de recebimento de cada ligação.',o:[['comum','Percentual comum à carteira'],['individual','Índice histórico de cada ligação']],get:()=>C4.metodo,set:v=>{C4.metodo=v}},
  {k:'c4_mes',t:'s',num:1,l:'Mês de implantação da tarifa social',h:'Toda a carteira selecionada passa para a tarifa social neste mês de 2027.',o:MESN.map((m,i)=>[i+1,m]),get:()=>C4.mesImpl,set:v=>{C4.mesImpl=v}},
  G4('efetiv','Selecionados que concluem o cadastro','100% = efetivação integral.',{min:0,max:100,step:5,u:'%',hip:1}),
- {k:'c4_ord',t:'ord4',l:'Ordem de prioridade da seleção',h:'O primeiro critério da lista vale mais. Matrícula é o último.'}]});
+ {k:'c4_ord',t:'ord4',l:'Ordem dos critérios (só com os critérios de perfil ligados)',h:'O primeiro critério da lista vale mais. Matrícula é o último.'}]});
 CAMPOS.push({g:'Estudo 5 · longo prazo',f:[
  {k:'c5_ativo',t:'s',num:1,l:'Cenário ativo',h:'Os campos abaixo editam o cenário escolhido. Os valores iniciais dos três cenários são hipóteses ilustrativas, não previsões oficiais.',o:[[0,'Conservador'],[1,'Referência'],[2,'Sensibilidade']],get:()=>C5.ativo,set:v=>{C5.ativo=v;setTimeout(buildPanel,0)}},
  G5('reaj','Reajuste tarifário anual, de 2028 em diante','O reajuste de 2027 é o do estudo 4 e não se repete. Para ajustar um ano, use a tabela do estudo 5.',{min:0,max:50,step:.1,u:'%',hip:1}),
@@ -775,11 +785,11 @@ function buildOrd4(f){const el=$('#f_'+f.k);el.innerHTML='';C4.ordem.forEach((it
 
 let C={...DEF,desempate:[...DEF.desempate],pctMes:[...DEF.pctMes]}, MAN={};
 let C4=JSON.parse(JSON.stringify(DEF4)), C5=JSON.parse(JSON.stringify(DEF5)), MAN4={};
-try{const s=localStorage.getItem('ts27c');if(s){const o=JSON.parse(s);C={...DEF,...o.C};MAN=o.M||{};if(!Array.isArray(C.pctMes)||C.pctMes.length!==12)C.pctMes=[...DEF.pctMes];
+try{const s=localStorage.getItem('ts27d');if(s){const o=JSON.parse(s);C={...DEF,...o.C};MAN=o.M||{};if(!Array.isArray(C.pctMes)||C.pctMes.length!==12)C.pctMes=[...DEF.pctMes];
   C4={...C4,...(o.C4||{})};if(!Array.isArray(C4.ordem)||C4.ordem.length!==4||new Set(C4.ordem).size!==4)C4.ordem=[...DEF4.ordem];
   if(o.C5){C5={...C5,...o.C5};if(!Array.isArray(C5.cen)||C5.cen.length!==3)C5.cen=JSON.parse(JSON.stringify(DEF5.cen));C5.ovReaj=C5.ovReaj||{};C5.ovInfl=C5.ovInfl||{};C5.ovInad=C5.ovInad||{}}
   MAN4=o.M4||{}}}catch(e){}
-function save(){try{localStorage.setItem('ts27c',JSON.stringify({C,M:MAN,C4,C5,M4:MAN4}))}catch(e){}}
+function save(){try{localStorage.setItem('ts27d',JSON.stringify({C,M:MAN,C4,C5,M4:MAN4}))}catch(e){}}
 function buildPanel(){
   const box=$('#premissas');box.innerHTML='';
   CAMPOS.forEach((g,gi)=>{
@@ -1048,7 +1058,7 @@ function panelVal(O){
 function render(){
   if(!RAW)return;
   const O=run(R,C,MAN);O.totalElig=O.cand.reduce((a,u)=>a+(C.dimConv?u.ecoTS:u.p.eco),0);
-  const O4=run4(R,C,C4,MAN4),O5=run5(O4,C,C5);OO4=O4;OO5=O5;
+  const O4=run4(R,C,C4,MAN4,O),O5=run5(O4,C,C5);OO4=O4;OO5=O5;
   $('#p-cmp').innerHTML=panelCmp(O);[1,2,3].forEach(s=>$('#p-e'+s).innerHTML=panelEstudo(s,O));
   $('#p-e4').innerHTML=panelE4(O4);$('#p-e5').innerHTML=panelE5(O4,O5);wireE5();
   $('#p-lig').innerHTML=panelLig(O);wireLig(O);$('#p-lig4').innerHTML=panelLig4(O4);wireLig4(O4);
