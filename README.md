@@ -21,4 +21,15 @@ Seis estudos para ampliar as economias com tarifa social (hoje 9.873; meta insti
 
 Conta por economia (todos os estudos): água R$ 66,72 (já com o reajuste de 2027); com esgoto ativo soma R$ 37,49 (coletado) ou R$ 62,58 (tratado); desconto da tarifa social de 50%. A arrecadação usa o índice histórico de recebimento de cada ligação.
 
+## Versão só do Estudo 4 (clientes ativos, implantação em janeiro)
+
+Arquivos novos, independentes dos principais acima (que continuam como estavam). Trazem apenas o Estudo 4, já com o mês de implantação em **janeiro**, o pior cenário (12 meses de efeito em 2027). O mês pode ser alterado.
+
+| Arquivo | Para que serve |
+|---|---|
+| `simulador_estudo4_clientes_ativos_2027.html` | Simulador interativo só com o Estudo 4 (abre no navegador, sem instalar). Premissas à esquerda, resultado mês a mês, comparativo por mês de implantação, impacto anualizado, sensibilidade da inadimplência, lista de ligações e validação. |
+| `ANALITICO_ESTUDO4_CLIENTES_ATIVOS_2027.xlsx` | Analítico só do Estudo 4: uma linha por ligação selecionada, com a conta normal, a conta social e o faturamento e a arrecadação de cada mês. O mês de implantação está na aba Premissas (padrão 1 = janeiro) e as abas recalculam. Inclui resumo mensal, impacto anualizado e comparativo dos 12 meses. |
+
+Resultado padrão (janeiro): 9.010 ligações, 10.128 novas economias, base de 20.001; impacto de −R$ 5.905.143 no faturamento e −R$ 5.508.425 na arrecadação em 2027, igual ao anualizado.
+
 `versoes_anteriores/` guarda versões antigas dos arquivos.
