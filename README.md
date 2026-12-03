@@ -15,7 +15,7 @@ Seis estudos para ampliar as economias com tarifa social (hoje 9.873; meta insti
 1. **Estudo 1**: recupera todas as ligações cortadas.
 2. **Estudo 2**: cortadas + ativas até 6.000 novas economias.
 3. **Estudo 3**: cortadas + ativas até a meta de 20.000.
-4. **Estudo 4**: só ativas (as do estudo 2 e o restante), toda a carteira no mês de implantação escolhido.
+4. **Estudo 4**: ativas (as do estudo 2 e o restante) e, para completar a meta, as cortadas necessárias só como número; toda a carteira no mês de implantação escolhido.
 5. **Estudo 5**: ativas + cortadas só como número (as cortadas não são religadas e não faturam).
 6. **Estudo 6**: projeção de longo prazo (2027 a 2052) da carteira do estudo 4 (ou 5), com reajuste, inflação, juros e inadimplência editáveis e o plano plurianual como referência.
 

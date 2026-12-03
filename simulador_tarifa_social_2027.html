@@ -291,7 +291,7 @@ const DEF4 = {
   tarMin: 66.72, esgCol: 37.49, esgTrat: 62.58, usarFiltros: false,
   aderMin: 100, inadMaxSel: 10, minMeses: 6,
   inadProj: 10, inadIgual: true, inadPos: 10, metodo: 'individual',
-  mesImpl: 7, efetiv: 100, cortadas: false,
+  mesImpl: 7, efetiv: 100, cortadas: false, completar: true,
   ordem: ['ader', 'consumo', 'inad', 'meses'],
   sens: [0, 5, 8, 10, 15, 20]
 };
@@ -334,7 +334,7 @@ function run4(R, c, c4, manual, O3) {
   const wf = Array(8).fill(0);
   for (const p of R) {
     const cort = p.sit === 1;
-    if ((p.sit !== 0 && !(c4.cortadas && cort)) || p.qtd > c.ecoMax) continue;
+    if ((p.sit !== 0 && !((c4.cortadas || c4.completar) && cort)) || p.qtd > c.ecoMax) continue;
     let nval = 0, dentro = 0, zero = 0, vmax = 0, soma = 0;
     for (let m = 0; m < 12; m++) { const v = p.ve[m]; if (v >= 0) { nval++; soma += v; if (v <= lim) dentro++; if (v === 0) zero++; if (v > vmax) vmax = v; } }
     const avg = nval ? soma / nval : -1;
@@ -351,7 +351,7 @@ function run4(R, c, c4, manual, O3) {
     else if (E.flag) et = 7;
     const man = manual[p.mat];
     const u3 = m3.get(p.mat);
-    const tier = cort ? -1 : (c4.usarFiltros ? 0 : (u3 && u3.s2 ? 1 : (u3 && u3.ordem ? 2 : 3)));
+    const tier = cort ? (c4.cortadas ? -1 : 100) : (c4.usarFiltros ? 0 : (u3 && u3.s2 ? 1 : (u3 && u3.ordem ? 2 : 3)));
     const origem = cort ? 'Cortada (só número)' : (u3 && u3.s2 ? 'Estudo 2' : 'Complemento de ativas');
     const elig = cort ? true : (!E.flag && (c4.usarFiltros ? et === 0 : true));
     const K = {
@@ -435,7 +435,7 @@ function run4(R, c, c4, manual, O3) {
     return { L, iguais, igAn: -A.N * d * q * (1 - l) * 12, posVar, pvAn: A.N * ((1 - d * q) * (1 - l) - (1 - c4.inadProj / 100)) * 12 };
   });
   // universo
-  const apt = U.filter(u => u.elig), aptEco = apt.reduce((a, u) => a + u.p.eco, 0);
+  const apt = U.filter(u => u.elig && !u.cort), aptEco = apt.reduce((a, u) => a + u.p.eco, 0);
   const perfOk = U.filter(u => !u.cort && u.et === 0), perfOkEco = perfOk.reduce((a, u) => a + u.p.eco, 0);
   const orig = o => { const L = sel.filter(u => u.origem === o); return { lig: L.length, eco: L.reduce((a, u) => a + u.p.eco, 0) }; };
   const aptEcoTS = aptEco * q;
@@ -617,15 +617,15 @@ const PREM={
   ]
  },
  "e4": {
-  "titulo": "Estudo 4 · Expansão só com clientes ativos",
-  "obj": "Atingir a meta institucional usando somente ligações ATIVAS, sem recuperar cortadas. O efeito é a redução tarifária sobre clientes que hoje pagam a tarifa normal.",
+  "titulo": "Estudo 4 · Expansão com clientes ativos",
+  "obj": "Atingir a meta institucional com as ligações ATIVAS, que são as únicas a gerar efeito financeiro (redução tarifária sobre clientes que hoje pagam a tarifa normal). Se as ativas não bastam, as cortadas necessárias entram só como número, sem serem religadas.",
   "sel": [
    "Base de partida: 16.343 ligações das comunidades de Petrópolis (cadastro, volume, faturamento e arrecadação nov/25 a out/26).",
    "Filtros obrigatórios, nunca flexibilizados: categoria residencial; tipo de cliente NORMAL (sem cliente grande, público, popular ou filantrópico); tarifa normal; de 1 a 10 economias por ligação; sem tarifa social.",
    "Volume por economia = volume medido da ligação ÷ economias totais da ligação. Ausência de leitura não é consumo zero.",
    "Só situação da água ATIVA. Ordem de entrada: primeiro as ativas que já estão no estudo 2; depois o restante das ativas, na ordem de prioridade (P2 a P6 e, por fim, as sem prioridade, por menor consumo).",
    "Opcional (desligado por padrão): critérios de perfil de consumo e inadimplência (aderência mínima ao limite, meses mínimos de leitura, inadimplência histórica máxima). Com o critério ligado, só entram ativas que o atendem.",
-   "A seleção para ao atingir a meta de novas economias; sem ativas suficientes, o déficit é mostrado. Não se flexibiliza filtro cadastral."
+   "A seleção para ao atingir a meta de novas economias. Como as ativas elegíveis (10.055 economias) ficam 72 abaixo da meta, entram as cortadas necessárias (ligação inteira) só como número: não são religadas, não faturam, não recebem desconto e não arrecadam. Opção desligável. Não se flexibiliza filtro cadastral."
   ],
   "calc": [
    "Conta normal de cada economia, pelo valor por economia: água R$ 66,72 (já com o reajuste de 2027); com esgoto ATIVO soma R$ 37,49 (esgoto coletado, 56,2%) ou R$ 62,58 (esgoto tratado, 93,8%); sem esgoto ativo, só a água. Conta social = conta normal × (1 − desconto de 50%), sobre o total de água e esgoto.",
@@ -634,9 +634,9 @@ const PREM={
    "Visão anualizada: 12 meses de efeito, separada do efeito efetivo de 2027. Comparativo dos 12 meses possíveis de implantação."
   ],
   "lim": [
-   "Sem recuperação de cortadas não há ganho que compense a redução.",
+   "As cortadas que completam a meta não geram ganho nem custo: o efeito financeiro vem só das ativas.",
    "Com os critérios de perfil desligados, o desconto vale para toda a conta, inclusive de clientes com consumo acima do limite.",
-   "As ativas disponíveis podem não bastar para a meta."
+   "Se a opção de completar com cortadas for desligada, as ativas não bastam para a meta (faltam 72 economias)."
   ]
  },
  "e6c": {
@@ -708,10 +708,11 @@ function panelE4(O){
    '<p>Com toda a carteira entrando na tarifa social em <b>'+MESN[M-1]+' de 2027</b>, a redução de faturamento acumulada no ano é de <b class="neg">'+brl(-tot.impF)+'</b> e a arrecadação cai <b class="neg">'+brl(-tot.impA)+'</b>. Com os 12 meses de efeito, a perda recorrente de arrecadação é de <b class="neg">'+brl(-an.redA)+' por ano</b>. Como o estudo usa só ativas, não há recuperação de cortadas e nenhum ganho compensa a redução tarifária.</p>'+
    '<p class="note" style="margin:0">'+(C4.usarFiltros?'Hipótese: os clientes selecionados permanecem dentro do limite de '+C.limite+' m³ por economia depois da implantação.':'Os critérios de perfil estão desligados: o desconto vale para toda a conta, inclusive de '+int(u.acimaLim)+' economias selecionadas com consumo médio acima de '+C.limite+' m³.')+'</p></div>';
   if(O.six){read='<div class="read '+(u.falta>0?'warn':'good')+'"><p><b>Estudo 5: '+(u.falta>0?'faltam '+int(u.falta)+' economias para a meta.':'a meta de '+int(C.metaTotal)+' economias é atingida.')+'</b> As '+int(A.ligCort)+' ligações cortadas ('+int(A.ecoCort)+' economias) passam para a tarifa social só para fazer número: não são religadas, não faturam, não recebem desconto e não entram na arrecadação. O restante vem das ativas: '+int(u.e2.lig)+' ligações do estudo 2 ('+int(u.e2.eco)+' economias) e '+int(u.comp.lig)+' do restante das ativas ('+int(u.comp.eco)+' economias). Base final: <b>'+int(u.baseFinal)+' economias ('+fp(u.ating,1)+' da meta)</b>.</p><p>Com a implantação em <b>'+MESN[M-1]+' de 2027</b>, a redução de faturamento acumulada no ano é de <b class="neg">'+brl(-tot.impF)+'</b> e a arrecadação cai <b class="neg">'+brl(-tot.impA)+'</b>. Com 12 meses de efeito, a perda recorrente de arrecadação é de <b class="neg">'+brl(-an.redA)+' por ano</b>: o desconto vale só para as '+int(A.ecoAt)+' economias de ativas.</p><p class="note" style="margin:0">A inadimplência usa o índice histórico de cada ligação (carteira das ativas quando não há histórico).</p></div>'}
+  if(!O.six&&A.ligCort>0){read='<div class="read good"><p><b>Estudo 4: a meta de '+int(C.metaTotal)+' economias é atingida.</b> As ativas somam '+int(A.ecoAt)+' economias ('+int(u.e2.lig)+' ligações do estudo 2 e '+int(u.comp.lig)+' do restante) e ficam '+int(Math.max(0,u.need-A.ecoAt))+' abaixo da meta. As cortadas necessárias, '+int(A.ligCort)+' ligações ('+int(A.ecoCort)+' economias), entram só como número: não são religadas, não faturam, não recebem desconto e não arrecadam. Base final: <b>'+int(u.baseFinal)+' economias</b>.</p><p>Com a implantação em <b>'+MESN[M-1]+' de 2027</b>, a redução de faturamento acumulada no ano é de <b class="neg">'+brl(-tot.impF)+'</b> e a arrecadação cai <b class="neg">'+brl(-tot.impA)+'</b>. Com 12 meses de efeito, a perda recorrente de arrecadação é de <b class="neg">'+brl(-an.redA)+' por ano</b>: o desconto vale só para as '+int(A.ecoAt)+' economias de ativas.</p><p class="note" style="margin:0">'+(C4.usarFiltros?'Hipótese: os clientes selecionados permanecem dentro do limite de '+C.limite+' m³ por economia depois da implantação.':'Os critérios de perfil estão desligados: o desconto vale para toda a conta, inclusive de '+int(u.acimaLim)+' economias selecionadas com consumo médio acima de '+C.limite+' m³.')+'</p></div>'}
   const kp=[['Ligações selecionadas',int(A.lig),'de '+int(u.aptLig)+' aptas'],['Novas economias',int(A.ecoTS),'meta: '+int(u.need)],['Base total depois da implantação',int(u.baseFinal),fp(u.ating,1)+' da meta'],['Impacto no faturamento em 2027',brl(tot.impF),'implantação em '+MESES[M-1]],['Impacto na arrecadação em 2027',brl(tot.impA),'inadimplência '+fp(tot.inadC)],['Impacto anual recorrente (arrecadação)',brl(an.redA),'12 meses de efeito']];
-  if(O.six)kp.splice(1,0,['Cortadas (só número)',int(A.ecoCort),int(A.ligCort)+' ligações, sem faturamento']);
+  if(A.ligCort>0)kp.splice(1,0,['Cortadas (só número)',int(A.ecoCort),int(A.ligCort)+' ligações, sem faturamento']);
   const kpis='<div class="kpis">'+kp.map(([l,v,n],i)=>'<div class="kpi"><div class="l">'+l+'</div><div class="v '+(i>=kp.length-3?'neg':'')+'">'+v+'</div><div class="n">'+n+'</div></div>').join('')+'</div>';
-  const prem='<div class="card"><h3>A · Objetivo e premissas</h3><p class="sub">'+(O.six?'As cortadas entram primeiro só para fazer número (sem religar e sem faturar); o restante vem das ativas, primeiro as do estudo 2 e depois o restante, na ordem de prioridade.':'Meta atendida só com ligações ativas, sem recuperar cortadas: primeiro as ativas do estudo 2, depois o restante das ativas, na ordem de prioridade.')+' Toda a carteira passa para a tarifa social no mês escolhido. O faturamento vem do valor por economia (água ou água + esgoto), não do histórico de faturamento. Altere as premissas ao lado, no grupo «Estudo 4».</p>'+
+  const prem='<div class="card"><h3>A · Objetivo e premissas</h3><p class="sub">'+(O.six?'As cortadas entram primeiro só para fazer número (sem religar e sem faturar); o restante vem das ativas, primeiro as do estudo 2 e depois o restante, na ordem de prioridade.':'Primeiro as ativas do estudo 2, depois o restante das ativas, na ordem de prioridade; se não bastam, as cortadas necessárias entram só como número (sem religar e sem faturar).')+' Toda a carteira passa para a tarifa social no mês escolhido. O faturamento vem do valor por economia (água ou água + esgoto), não do histórico de faturamento. Altere as premissas ao lado, no grupo «Estudo 4».</p>'+
    kv([['Meta institucional',int(C.metaTotal)+' eco'],['Economias hoje',int(C.tsHoje)+' eco'],['Novas economias necessárias',int(u.need)+' eco'],['Água por economia (já reajustada)',brl2(C4.tarMin)],['Água + esgoto coletado',brl2(C4.tarMin+C4.esgCol)],['Água + esgoto tratado',brl2(C4.tarMin+C4.esgTrat)],['Desconto da tarifa social',C.desconto+'%'],['Conta social: água / coletado / tratado',brl2(C4.tarMin*(1-C.desconto/100))+' / '+brl2((C4.tarMin+C4.esgCol)*(1-C.desconto/100))+' / '+brl2((C4.tarMin+C4.esgTrat)*(1-C.desconto/100))],['Limite de consumo',C.limite+' m³/eco'],['Critérios de perfil na seleção',C4.usarFiltros?'ligados':'desligados'],['Inadimplência projetada',C4.metodo==='individual'?'histórica de cada ligação':C4.inadProj+'%'+(C4.inadIgual?'':' → '+C4.inadPos+'% depois')],['Método de projeção',C4.metodo==='comum'?'percentual comum':'índice individual'],['Mês de implantação',MESN[M-1]],['Cadastros efetivados',C4.efetiv+'%']])+'</div>';
   const wfl=['Ativas que atendem aos filtros cadastrais (residencial, normal, sem tarifa social, até '+C.ecoMax+' economias)','1 · Histórico de consumo suficiente (mín. '+C4.minMeses+' meses válidos)','2 · Consumo médio maior que zero','3 · Consumo médio dentro de '+C.limite+' m³/eco','4 · Aderência ao limite ≥ '+C4.aderMin+'%','5 · Com histórico financeiro','6 · Inadimplência histórica ≤ '+C4.inadMaxSel+'%','7 · Percentual de esgoto identificado'];
   const mx=u.wf[0];
@@ -836,12 +837,12 @@ function panelVal4(){
   const r27=O5.main.rows[0];const BO=(C5.base==='5'&&OO6)?OO6:O;
   const f1=1+C.reajuste/100;
   return '<div class="card"><h3>Conferências dos estudos 4 a 6</h3><div class="tw"><table><tbody>'+
-   ck('Estudo 4: todas as ligações selecionadas estão com água ATIVA',sel.every(u=>u.p.sit===0))+
+   ck('Estudo 4: toda ligação com efeito financeiro está com água ATIVA; as cortadas entram só como número',sel.every(u=>u.p.sit===0||(u.cort&&u.nMes===0&&u.redMes===0)))+
    ck('Estudo 4: nenhuma ligação com mais de '+C.ecoMax+' economias',sel.every(u=>u.p.qtd<=C.ecoMax))+
    ck('Estudo 4: inadimplência histórica de todas as selecionadas ≤ '+C4.inadMaxSel+'%'+(man?' (inclusões manuais ignoradas)':''),!C4.usarFiltros||sel.every(u=>u.man==='IN'||(u.inad!=null&&u.inad*100<=C4.inadMaxSel+1e-6)),C4.usarFiltros?'':'Não se aplica: critérios de perfil desligados.')+
    ck('Estudo 4: consumo e aderência respeitam os limites'+(man?' (inclusões manuais ignoradas)':''),!C4.usarFiltros||sel.every(u=>u.man==='IN'||(u.avg<=C.limite&&u.ader*100>=C4.aderMin-1e-6)),C4.usarFiltros?'':'Não se aplica: critérios de perfil desligados.')+ck('Estudo 4: as ativas do estudo 2 entram antes do restante',C4.usarFiltros||O.U.filter(u=>u.origem==='Estudo 2'&&u.elig&&u.man!=='OUT').every(u=>u.sel)||!sel.some(u=>u.origem!=='Estudo 2'))+
    ck('Estudo 4: inadimplência projetada independente da histórica (projetada '+C4.inadProj+'% × máxima '+C4.inadMaxSel+'%)',true,C4.metodo==='comum'?'Método: percentual comum.':'Método: índice individual de cada ligação.')+
-   ck('Estudo 4: faturamento pelo valor por economia, não pelo histórico',sel.every(u=>Math.abs(u.nMes-(C4.tarMin+(u.esg||0))*u.p.eco)<1e-6))+
+   ck('Estudo 4: faturamento pelo valor por economia, não pelo histórico',sel.filter(u=>!u.cort).every(u=>Math.abs(u.nMes-(C4.tarMin+(u.esg||0))*u.p.eco)<1e-6))+
    ck('Estudo 4: esgoto só onde a situação é ATIVA',sel.every(u=>u.esgCls==='A'?(u.esg||0)===0:true))+
    ck('Estudo 4: reajuste de 2027 já incluído no valor da água (não reaplicado)',Math.abs(O.tarN-C4.tarMin)<1e-9)+
    ck('Estudo 4: desconto sobre o valor total da conta',sel.every(u=>Math.abs(u.socMes-u.nMes*(1-C.desconto/100))<1e-6))+
@@ -920,6 +921,7 @@ const G5g=(k,l,h,o)=>Object.assign({k:'c5g_'+k,l,h,t:'n',get:()=>C5[k],set:v=>{C
 CAMPOS.push({g:'Estudo 4 · clientes ativos',f:[
  G4('tarMin','Água por economia, já com o reajuste de 2027','Valor da tarifa mínima de água por economia (66,72). É a base do faturamento do estudo 4. Desconto, limite de consumo e metas vêm dos grupos acima.',{min:0,step:.01,u:'R$/mês'}),
  G4('esgCol','Esgoto coletado (56,2%): valor somado à água','Por economia. Só soma onde a situação do esgoto é ATIVA e a tarifa é de esgoto coletado. Água + esgoto = 104,21.',{min:0,max:500,step:.01,u:'R$/mês'}),
+ {k:'c4_completar',t:'c',l:'Completar a meta com cortadas só como número',h:'Ligado (padrão): se as ativas não bastam, entram as cortadas necessárias só para fazer número: não são religadas, não faturam e não recebem desconto.',get:()=>C4.completar,set:v=>{C4.completar=v}},
  {k:'c4_filtros',t:'c',l:'Aplicar critérios de perfil na seleção',h:'Desligado (padrão): entram as ativas do estudo 2 e depois o restante das ativas, na ordem de prioridade. Ligado: só entram ativas que atendem aos critérios abaixo (consumo, aderência, inadimplência).',get:()=>C4.usarFiltros,set:v=>{C4.usarFiltros=v}},
  G4('esgTrat','Esgoto tratado (93,8%): valor somado à água','Por economia. Só soma onde a situação do esgoto é ATIVA e a tarifa é de esgoto tratado. Água + esgoto = 129,30.',{min:0,max:500,step:.01,u:'R$/mês'}),
  G4('aderMin','Aderência mínima ao limite de consumo','100% = todos os meses válidos dentro do limite (mais restritivo). Teste 90% ou 75%.',{min:0,max:100,step:5,u:'%'}),
