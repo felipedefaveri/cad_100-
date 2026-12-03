@@ -137,7 +137,7 @@ function prep(rows, cart) {
     for (const v of fn) if (v > 0) { npos++; spos += v; }
     return {
       i, mat: r[0], bairro: r[1], logr: r[2], ciclo: r[3], sit: r[4], eco: r[5], qtd: r[6], pesg: r[7], sesg: r[40], tar: r[41], contas: r[8],
-      ind: r[9] >= 0 ? r[9] : (r[4] === 1 ? cart.cortadas : cart.ativas), indSem: r[9] < 0, saldo: r[10], avg: (() => { const v = r.slice(12, 24).filter(x => x >= 0); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : -1; })(),
+      ind: r[9] >= 0 ? r[9] : (r[4] === 1 ? cart.cortadas : cart.ativas), indAt: cart.ativas, indSem: r[9] < 0, saldo: r[10], avg: (() => { const v = r.slice(12, 24).filter(x => x >= 0); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : -1; })(),
       ve: r.slice(12, 24), fn, npos, fposMedia: npos ? spos / npos : 0, fat3: fn[9] + fn[10] + fn[11], fatTot: fn.reduce((a, b) => a + b, 0), fat12: r[36], arrac: r[37], fmad: r[38], amad: r[39]
     };
   });
@@ -296,7 +296,8 @@ const DEF4 = {
   sens: [0, 5, 8, 10, 15, 20]
 };
 const DEF5 = {
-  anoBase: 2027, h1: 2042, h2: 2052, per0: 1, ativo: 3, base: '4',
+  anoBase: 2027, h1: 2042, h2: 2052, per0: 1, ativo: 3, base: '4', cortFat: true, inadCort: 'hist',
+  exOn: true, exSem: 2149, exCol: 4095, exTrat: 3629, exInad: null,   // economias que ja tem tarifa social (9.873 das 9.879 do relatorio): sem cobranca de esgoto, esgoto coletado (56,2%), esgoto tratado (93,8%)
   cen: [
     { nome: 'Conservador', reaj: 6.0, infl: 5.0, desc: 12.0, rop: 12.0, inad: 7.0, passo: 0, cresc: 0, perda: 0 },
     { nome: 'Referência', reaj: 4.5, infl: 4.0, desc: 10.0, rop: 10.0, inad: null, passo: 0, cresc: 0, perda: 0 },
@@ -305,6 +306,8 @@ const DEF5 = {
   ],
   ovReaj: {}, ovInfl: {}, ovInad: {}   // ajustes por ano (so no cenario ativo): {2030: 5.5}
 };
+// relatorio de economias com tarifa social hoje (todas as situacoes / so ativas), por tipo de cobranca de esgoto
+const EXREL = { sem: { tot: 2150, at: 1928, nome: 'Água normal e Água + esgoto normal (sem cobrança de esgoto)' }, col: { tot: 4098, at: 3806, nome: 'Tarifa normal, esgoto coletado (56,2%)' }, trat: { tot: 3631, at: 3332, nome: 'Tarifa normal e Público PMP, esgoto tratado (93,8%)' } };
 const MOT4 = ['Apta', 'Histórico de consumo insuficiente', 'Consumo médio zero', 'Consumo médio acima do limite', 'Aderência ao limite abaixo do mínimo', 'Sem histórico financeiro', 'Inadimplência histórica acima do máximo', 'Esgoto ativo sem percentual tarifário identificado'];
 const KW = { ader: 101, consumo: 1000, inad: 101, meses: 13 };
 function rnd4(x) { return Math.sign(x) * Math.round(Math.abs(x)); }
@@ -367,7 +370,7 @@ function run4(R, c, c4, manual, O3) {
     const esgv = E.esg === null ? 0 : E.esg;
     const nRef = (c4.tarMin + esgv) * p.eco;
     const nMes = cort ? 0 : nRef;           // conta normal mensal (agua + esgoto por economia, ja reajustada); cortadas nao faturam
-    const iS = c4.metodo === 'individual' ? (1 - p.ind) : c4.inadProj / 100;
+    const iS = c4.metodo === 'individual' ? (1 - (p.indSem ? p.indAt : p.ind)) : c4.inadProj / 100;   // sem historico: indice medio das ativas (igual ao Excel)
     const shift = c4.inadIgual ? 0 : (c4.inadPos - c4.inadProj) / 100;
     const iC = c4.metodo === 'individual' ? Math.min(1, Math.max(0, iS + shift)) : (c4.inadIgual ? c4.inadProj : c4.inadPos) / 100;
     U.push({ cort, nRef, p, nval, dentro, acima: nval - dentro, zero, vmax, avg, ader, esg: E.esg, esgCls: E.cls, inad, et, man, K, chave, gord, tier, sub, origem, elig, nMes, socMes: nMes * (1 - d), iS, iC, sel: false });
@@ -386,9 +389,9 @@ function run4(R, c, c4, manual, O3) {
   }
   const M = c4.mesImpl;
   const sel = cand.filter(u => u.sel);
-  const A = { lig: sel.length, ligCort: 0, ecoCort: 0, ecoAt: 0, eco: 0, ecoTS: 0, N: 0, volX: 0, volN: 0, inadW: 0, nAll: 0, arrS: 0, arrSoc: 0, arrSoc0: 0 };
+  const A = { lig: sel.length, ligCort: 0, ecoCort: 0, ecoAt: 0, eco: 0, ecoTS: 0, N: 0, Nc: 0, arrSc: 0, volX: 0, volN: 0, inadW: 0, nAll: 0, arrS: 0, arrSoc: 0, arrSoc0: 0 };
   for (const u of sel) {
-    const e = u.p.eco; if (u.cort) { A.ligCort++; A.ecoCort += e; } else A.ecoAt += e; A.eco += e; A.ecoTS += q * e; A.N += u.nMes;
+    const e = u.p.eco; if (u.cort) { A.ligCort++; A.ecoCort += e; A.Nc += u.nRef; A.arrSc += u.nRef * (1 - u.iS); } else A.ecoAt += e; A.eco += e; A.ecoTS += q * e; A.N += u.nMes;
     if (!u.cort && u.avg >= 0) { A.volX += u.avg * e; A.volN += e; } A.inadW += (u.inad === null ? 0 : u.inad) * u.nMes;
     A.arrS += u.nMes * (1 - u.iS); A.arrSoc += u.nMes * (1 - d * q) * (1 - u.iC); A.arrSoc0 += u.nMes * (1 - d * q);
     // por ligacao
@@ -450,22 +453,33 @@ function run4(R, c, c4, manual, O3) {
   uni.faltaPot = Math.max(0, c.metaTotal - uni.potencial); uni.atingPot = uni.potencial / c.metaTotal;
   const seg = [1, 2, 3, 4, 5, 6, 7].map(k => ({ k, nome: MOT4[k], lig: U.filter(u => !u.cort && u.et === k).length, eco: U.filter(u => !u.cort && u.et === k).reduce((a, u) => a + u.p.eco, 0) }));
   const perfil = { avg: A.volN ? A.volX / A.volN : 0, inadHist: A.N ? A.inadW / A.N : 0 };
-  return { six: !!c4.cortadas, U, cand, sel, A, mon, tot, an, comp, sens, uni, seg, perfil, tarN, tarS: tarN * (1 - d), M, mesesEfeito, q, d, f, mult, shift };
+  return { c4, six: !!c4.cortadas, U, cand, sel, A, mon, tot, an, comp, sens, uni, seg, perfil, tarN, tarS: tarN * (1 - d), M, mesesEfeito, q, d, f, mult, shift };
 }
 // ---------- Estudo 6 (longo prazo; usa a carteira do estudo 4 ou do estudo 5) ----------
 function ysum(y, n) { if (n <= 0) return 0; return Math.abs(y - 1) < 1e-12 ? n : y * (Math.pow(y, n) - 1) / (y - 1); }
 function clamp01(x) { return Math.min(1, Math.max(0, x)); }
+// economias que ja tem tarifa social hoje (9.873): conta normal mensal = agua + esgoto por tipo de cobranca
+function exInfo(r4, c5) {
+  if (c5.exOn === false) return { nS: 0, nC: 0, nT: 0, eco: 0, N: 0, on: false };
+  const cfat = c5.cortFat !== false, c4 = r4.c4;
+  const f = (n, k) => cfat ? n : Math.round(n * EXREL[k].at / EXREL[k].tot);
+  const nS = f(c5.exSem, 'sem'), nC = f(c5.exCol, 'col'), nT = f(c5.exTrat, 'trat');
+  return { nS, nC, nT, eco: nS + nC + nT, N: nS * c4.tarMin + nC * (c4.tarMin + c4.esgCol) + nT * (c4.tarMin + c4.esgTrat), on: true };
+}
 // dl: ajustes {reaj, inad, infl, desc, cart} em fracao (somados); usarOv aplica os ajustes por ano
 function proj5(r4, c, c5, s, dl, usarOv, PPA) {
   dl = dl || {}; const dR = dl.reaj || 0, dI = dl.inad || 0, dP = dl.infl || 0, dD = dl.desc || 0, dC = dl.cart || 0;
   const sc = c5.cen[s], isP = !!(sc.ppa && PPA), d = r4.d, q = r4.q;
   const A = r4.A, shift = r4.shift;
-  const N27 = A.N;
+  const cfat = c5.cortFat !== false;
+  const arrScU = c5.inadCort === 'ativas' ? (A.N ? A.Nc * A.arrS / A.N : 0) : A.arrSc;   // arrecadacao normal das cortadas religadas: historica da ligacao ou igual a das ativas
+  const X = exInfo(r4, c5), Nex = X.N, dx = d;   // existentes: desconto cheio, sem efetivacao
+  const N27 = A.N, NL = A.N + (cfat ? A.Nc : 0);   // NL: conta normal mensal da carteira de longo prazo (com as cortadas religadas, se cortFat)
   const inflT = t => isP ? PPA[sc.inflIdx || 'ipca'][t] : sc.infl / 100;
   const jurT = t => isP ? PPA[sc.jurosIdx || 'cdi'][t] : sc.desc / 100;
   const ropT = t => isP ? PPA[sc.jurosIdx || 'cdi'][t] : sc.rop / 100;
   const reajT = t => isP ? (1 + inflT(t)) * (1 + (sc.realin ? PPA.realin[t] : 0)) - 1 : sc.reaj / 100;
-  const inadS0 = sc.inad === null ? (A.N ? 1 - A.arrS / A.N : 0) : sc.inad / 100;
+  const inadS0 = sc.inad === null ? (NL ? 1 - (A.arrS + (cfat ? arrScU : 0)) / NL : 0) : sc.inad / 100;
   const rows = [];
   let I = 1, cf = 1, D = 1, cumFS = 0, cumFC = 0, cumAS = 0, cumAC = 0, saldoS = 0, saldoC = 0, DF = 1, CF = 1;
   const A0 = 2027, A1 = 2052;
@@ -489,9 +503,15 @@ function proj5(r4, c, c5, s, dl, usarOv, PPA) {
       D *= (1 + pi); DF /= (1 + taxa); CF *= (1 + rop);
       const base = (isP && sc.inadFonte === 'ppa') ? PPA.inad[t] : inadS0 + sc.passo / 100 * (t - A0 - 1);
       iS = clamp01(ovI !== null ? ovI + dI : base + dI); iC = clamp01(iS + shift);
-      fS = N27 * 12 * I * cf; fC = fS * (1 - d * q); aS = fS * (1 - iS); aC = fC * (1 - iC);
+      fS = NL * 12 * I * cf; fC = fS * (1 - d * q); aS = fS * (1 - iS); aC = fC * (1 - iC);
     }
-    const r = { t, rj, pi, I, cf, D, taxa, rop, DF, CF, tarN: tN0 * I, tarS: tN0 * I * (1 - d), lig: A.lig * cf, eco: A.ecoTS * cf, fS, fC, impF: fC - fS, aS, aC, impA: aC - aS, iS, iC };
+    const nv = { fS, fC, aS, aC, iS, iC };
+    const iX = c5.exInad != null ? clamp01(c5.exInad / 100) : iS;
+    const fSx = k === 0 ? Nex * 12 : Nex * 12 * I * cf, fCx = fSx * (1 - dx), aSx = fSx * (1 - iX), aCx = fCx * (1 - iX);
+    fS += fSx; fC += fCx; aS += aSx; aC += aCx;
+    if (X.on) { iS = fS ? 1 - aS / fS : 0; iC = fC ? 1 - aC / fC : 0; }
+    const r = { t, rj, pi, I, cf, D, taxa, rop, DF, CF, tarN: tN0 * I, tarS: tN0 * I * (1 - d), lig: A.lig * cf, eco: (A.ecoTS + X.eco) * cf, ecoN: A.ecoTS * cf, ecoX: X.eco * cf, fS, fC, impF: fC - fS, aS, aC, impA: aC - aS, iS, iC,
+      fSn: nv.fS, fCn: nv.fC, aSn: nv.aS, aCn: nv.aC, iSn: nv.iS, iCn: nv.iC, fSx, fCx, aSx, aCx, iX, impFn: nv.fC - nv.fS, impAn: nv.aC - nv.aS, impFx: fCx - fSx, impAx: aCx - aSx };
     cumFS += fS; cumFC += fC; cumAS += aS; cumAC += aC; r.cFS = cumFS; r.cFC = cumFC; r.cAS = cumAS; r.cAC = cumAC; r.cImpF = cumFC - cumFS; r.cImpA = cumAC - cumAS;
     saldoS += fS - aS; saldoC += fC - aC; r.saldoS = saldoS; r.saldoC = saldoC;
     if (PPA) { r.ppaRec = PPA.recBruta[t] * 1000; r.ppaEco = PPA.ecoFat[t]; }
@@ -509,9 +529,11 @@ function proj5(r4, c, c5, s, dl, usarOv, PPA) {
     const rr = rows.filter(r => r.t <= H); const L = rr[rr.length - 1];
     const cap = L.CF * rr.reduce((a, r) => a + r.impA / r.CF, 0);
     const capF = L.CF * rr.reduce((a, r) => a + r.impF / r.CF, 0);
-    return { H, cFS: L.cFS, cFC: L.cFC, cImpF: L.cImpF, cAS: L.cAS, cAC: L.cAC, cImpA: L.cImpA, cRF: L.cRF, cRA: L.cRA, cVF: L.cVF, cVA: L.cVA, ecoTot: c.tsHoje + L.eco, novas: A.ecoTS, porEco: A.ecoTS ? L.cImpA / A.ecoTS : 0, cap, capF, custoOp: cap - L.cImpA, saldoC: L.saldoC, saldoS: L.saldoS };
+    const sm = f => rr.reduce((a, r) => a + f(r), 0);
+    return { H, cFS: L.cFS, cFC: L.cFC, cImpF: L.cImpF, cAS: L.cAS, cAC: L.cAC, cImpA: L.cImpA, cRF: L.cRF, cRA: L.cRA, cVF: L.cVF, cVA: L.cVA, ecoTot: X.on ? L.eco : c.tsHoje + L.eco, novas: A.ecoTS, exist: X.eco, ecoBase: A.ecoTS + X.eco, porEco: (A.ecoTS + X.eco) ? L.cImpA / (A.ecoTS + X.eco) : 0, cap, capF, custoOp: cap - L.cImpA, saldoC: L.saldoC, saldoS: L.saldoS,
+      cImpAn: sm(r => r.impAn), cImpAx: sm(r => r.impAx), cImpFn: sm(r => r.impFn), cImpFx: sm(r => r.impFx), cACn: sm(r => r.aCn), cASn: sm(r => r.aSn), cACx: sm(r => r.aCx), cASx: sm(r => r.aSx) };
   };
-  return { rows, h1: hz(c5.h1), h2: hz(c5.h2), y27: hz(2027), rate: rows[1].taxa };
+  return { rows, h1: hz(c5.h1), h2: hz(c5.h2), y27: hz(2027), rate: rows[1].taxa, X };
 }
 function run5(r4, c, c5, PPA) {
   const act = c5.ativo;
@@ -535,7 +557,8 @@ function run5(r4, c, c5, PPA) {
     const sc = c5.cen[act]; const n = H - 2027;
     const x = (1 + sc.cresc / 100) * (1 - sc.perda / 100), y = (1 + g / 100) * x, S = ysum(y, n);
     const l = L / 100;
-    return r4.tot.impA + r4.A.N * 12 * ((1 - r4.d * r4.q) * (1 - l - r4.shift) - (1 - l)) * S;
+    const Xg = exInfo(r4, c5), lx = c5.exInad != null ? c5.exInad / 100 : l;
+    return r4.tot.impA + b.rows[0].impAx + (r4.A.N + (c5.cortFat !== false ? r4.A.Nc : 0)) * 12 * ((1 - r4.d * r4.q) * (1 - l - r4.shift) - (1 - l)) * S - Xg.N * 12 * r4.d * (1 - lx) * S;
   }));
   return { main, cenarios, tor, grid: { Gs, Ls, h1: grid(c5.h1), h2: grid(c5.h2) } };
 }
@@ -661,19 +684,23 @@ const PREM={
   ]
  },
  "e5": {
-  "titulo": "Estudo 6 · Projeção de longo prazo (2027 a 2052)",
-  "obj": "Projetar no longo prazo o impacto financeiro da carteira do estudo 4 (ou do estudo 5), com reajuste tarifário, inflação, juros (taxa de desconto), inadimplência e carteira editáveis. O estudo 6 não cria nova carteira.",
+  "titulo": "Estudo 6 · Projeção de longo prazo das 20.000 economias (2027 a 2052)",
+  "obj": "Projetar no longo prazo o faturamento e a arrecadação das 20.000 economias da meta contratual: as novas do estudo 4 (ou do estudo 5) mais as 9.873 que já têm tarifa social hoje, com reajuste tarifário, inflação, juros (taxa de desconto), inadimplência e carteira editáveis. O estudo 6 não cria nova carteira.",
   "sel": [
-   "A carteira, o mês de implantação, o desconto e o valor por economia vêm do estudo escolhido como base (estudo 4 ou estudo 5), e qualquer mudança neles atualiza o estudo 6.",
-   "2027 usa o resultado mensal do estudo base. De 2028 em diante há 12 meses de efeito, com a carteira ajustada por crescimento e perda anuais (padrão 0%)."
+   "As novas economias, o mês de implantação, o desconto e o valor por economia vêm do estudo escolhido como base (estudo 4 ou estudo 5), e qualquer mudança neles atualiza o estudo 6.",
+   "As economias atuais vêm do relatório de economias com tarifa social hoje (9.879 em todas as situações; usadas 9.873, reduzidas proporcionalmente): 2.149 sem cobrança de esgoto (água normal e água + esgoto normal), 4.095 com esgoto coletado (56,2%) e 3.629 com esgoto tratado (93,8%). Elas já recebem o desconto desde janeiro de 2027, sem mês de implantação, e entram no longo prazo com todas as situações, inclusive as cortadas (se as cortadas não forem religadas, só entra a parcela ativa do relatório).",
+   "2027 usa o resultado mensal do estudo base, em que as cortadas contam só como número. De 2028 em diante há 12 meses de efeito e as novas faturam as ativas mais as cortadas religadas (premissa editável). A base não cresce até 2052 (crescimento e perda anuais em 0%)."
   ],
   "calc": [
    "Tarifa do ano = tarifa do ano anterior × (1 + reajuste do ano). O reajuste de 9,2049% vale só para 2027 e já está nos valores por economia.",
-   "Faturamento = conta normal de 2027 × 12 × índice tarifário acumulado × fator da carteira. Arrecadação = faturamento × (1 − inadimplência do ano), com a variação pós-implantação do estudo base.",
+   "Conta normal mensal das atuais = sem esgoto × 66,72 + coletado × (66,72 + 37,49) + tratado × (66,72 + 62,58). Faturamento = conta normal mensal (novas + atuais) × 12 × índice tarifário acumulado × fator da carteira; com tarifa social, as novas pagam (1 − desconto × efetivação) e as atuais (1 − desconto).",
+   "Arrecadação = faturamento × (1 − inadimplência do ano). As novas usam a inadimplência da carteira (índice histórico de cada ligação) com a variação pós-implantação do estudo base; as atuais usam a mesma inadimplência da carteira nova, sem variação, salvo se um valor próprio for informado.",
    "Valor real = impacto nominal × inflação do ano-base ÷ inflação do ano. VPL = impacto ÷ fator de desconto acumulado, com juros variando por ano. Custo de oportunidade: impacto capitalizado pelos juros até o fim do horizonte (análise à parte, não se soma).",
    "Plano plurianual (PPA 2026): o cenário «PPA 2026» busca no PPA o IPCA ou IGP-M (inflação), o CDI, a Selic, a TLP ou a TJLP (juros), o realinhamento tarifário (reajuste = (1 + inflação) × (1 + realinhamento) − 1) e a inadimplência, ano a ano. Cada valor pode ser trocado no ano."
   ],
   "lim": [
+   "O impacto das 20.000 economias é o custo total do programa de tarifa social contra uma conta cheia; o que é novo em relação a hoje é só a parcela das 10.127 novas economias (mostrada em separado).",
+   "O relatório de economias atuais não traz inadimplência por economia: as atuais usam a da carteira nova até que um valor próprio seja informado.",
    "Os cenários Conservador, Referência e Sensibilidade são hipóteses ilustrativas, não previsões. O cenário PPA 2026 usa as premissas do plano plurianual da própria concessão.",
    "Valores nominais, reais e VPL são medidas diferentes e não se somam.",
    "O PPA parte de outra base (toda a concessão); aqui serve de referência de índices e de escala (receita bruta)."
@@ -770,20 +797,24 @@ function wireLig4(O){
 function lastOf(rows,t){return rows.find(r=>r.t===t)}
 function panelE5(O4,O5){
   const BN=C5.base==='5'?'estudo 5':'estudo 4';
-  const m=O5.main,rows=m.rows,h1=m.h1,h2=m.h2,y27=m.y27,sc=C5.cen[C5.ativo];
-  const read='<div class="read '+(h2.cImpA<0?'bad':'good')+'"><p><b>Como o '+BN+' se projeta no longo prazo (cenário «'+sc.nome+'»).</b> Mantida a carteira do '+BN+' ('+int(O4.A.ecoTS)+' novas economias, implantação em '+MESN[O4.M-1]+' de 2027), a arrecadação deixa de receber <b class="neg">'+brl(-h1.cImpA)+'</b> até '+C5.h1+' e <b class="neg">'+brl(-h2.cImpA)+'</b> até '+C5.h2+', em valores nominais.</p><p>Em valor presente (taxa de desconto de '+NF1.format(sc.desc).replace(',0','')+'%) a perda é de <b class="neg">'+brl(-h1.cVA)+'</b> até '+C5.h1+' e <b class="neg">'+brl(-h2.cVA)+'</b> até '+C5.h2+'. Em reais de '+C5.anoBase+', a perda até '+C5.h2+' é de <b class="neg">'+brl(-h2.cRA)+'</b>. Nominal, real e VPL são medidas diferentes e não se somam.</p><p class="note" style="margin:0">Reajustes, inflação, taxa de desconto e inadimplência futuros são hipóteses editáveis, não previsões oficiais. O reajuste de '+C.reajuste.toLocaleString('pt-BR',{maximumFractionDigits:4})+'% vale só para 2027.</p></div>';
-  const kp=[['Redução nominal de arrecadação até '+C5.h1,brl(h1.cImpA),'faturamento '+brl(h1.cImpF)],['Redução nominal de arrecadação até '+C5.h2,brl(h2.cImpA),'faturamento '+brl(h2.cImpF)],['VPL da arrecadação até '+C5.h1,brl(h1.cVA),'taxa '+NF1.format(sc.desc).replace(',0','')+'% a.a.'],['VPL da arrecadação até '+C5.h2,brl(h2.cVA),'faturamento '+brl(h2.cVF)],['Impacto real até '+C5.h2,brl(h2.cRA),'moeda de '+C5.anoBase],['Perda média anual de arrecadação, 2028 em diante',brl((h2.cImpA-y27.cImpA)/Math.max(1,C5.h2-2027)),'nominal']];
+  const m=O5.main,rows=m.rows,h1=m.h1,h2=m.h2,y27=m.y27,sc=C5.cen[C5.ativo],X=m.X,rate=m.rate;
+  const read='<div class="read '+(h2.cImpA<0?'bad':'good')+'"><p><b>Como o '+BN+' se projeta no longo prazo (cenário «'+sc.nome+'»).</b> '+(X.on?'A carteira soma as <b>'+int(X.eco)+' economias que já têm tarifa social</b> e as <b>'+int(O4.A.ecoTS)+' novas</b> do '+BN+' (implantação em '+MESN[O4.M-1]+' de 2027): <b>'+int(X.eco+O4.A.ecoTS)+' economias</b>, sem crescimento até 2052'+(C5.cortFat!==false&&O4.A.ecoCort>0?' (as novas incluem '+int(O4.A.ecoCort)+' economias de cortadas religadas a partir de 2028)':'')+'. Em relação à conta cheia dessas mesmas economias':'Mantida a carteira do '+BN+' ('+int(O4.A.ecoTS)+' novas economias, implantação em '+MESN[O4.M-1]+' de 2027)'+(C5.cortFat!==false&&O4.A.ecoCort>0?', faturando de 2028 em diante também as '+int(O4.A.ecoCort)+' economias de cortadas religadas (base de '+int(C.tsHoje+O4.A.ecoTS)+' economias, sem crescimento até 2052)':''))+', a arrecadação deixa de receber <b class="neg">'+brl(-h1.cImpA)+'</b> até '+C5.h1+' e <b class="neg">'+brl(-h2.cImpA)+'</b> até '+C5.h2+', em valores nominais.</p><p>'+(X.on?'Até '+C5.h2+', '+brl(-h2.cImpAn)+' vêm das novas economias e '+brl(-h2.cImpAx)+' das economias que já têm tarifa social (o que é novo em relação a hoje é só a primeira parcela). ':'')+'Em valor presente (taxa de desconto '+(sc.ppa?'do PPA, índice '+sc.jurosIdx.toUpperCase()+', '+fp(rate,2)+' em 2028':'de '+NF1.format(sc.desc).replace(',0','')+'%')+') a perda é de <b class="neg">'+brl(-h1.cVA)+'</b> até '+C5.h1+' e <b class="neg">'+brl(-h2.cVA)+'</b> até '+C5.h2+'. Em reais de '+C5.anoBase+', a perda até '+C5.h2+' é de <b class="neg">'+brl(-h2.cRA)+'</b>. Nominal, real e VPL são medidas diferentes e não se somam.</p><p class="note" style="margin:0">Reajustes, inflação, taxa de desconto e inadimplência futuros são hipóteses editáveis, não previsões oficiais. O reajuste de '+C.reajuste.toLocaleString('pt-BR',{maximumFractionDigits:4})+'% vale só para 2027.</p></div>';
+  const kp=[['Redução nominal de arrecadação até '+C5.h1,brl(h1.cImpA),'faturamento '+brl(h1.cImpF)],['Redução nominal de arrecadação até '+C5.h2,brl(h2.cImpA),'faturamento '+brl(h2.cImpF)],['VPL da arrecadação até '+C5.h1,brl(h1.cVA),'taxa '+(sc.ppa?sc.jurosIdx.toUpperCase()+' do PPA':NF1.format(sc.desc).replace(',0','')+'% a.a.')],['VPL da arrecadação até '+C5.h2,brl(h2.cVA),'faturamento '+brl(h2.cVF)],['Impacto real até '+C5.h2,brl(h2.cRA),'moeda de '+C5.anoBase],['Perda média anual de arrecadação, 2028 em diante',brl((h2.cImpA-y27.cImpA)/Math.max(1,C5.h2-2027)),'nominal']];
   const kpis='<div class="kpis">'+kp.map(([l,v,n])=>'<div class="kpi"><div class="l">'+l+'</div><div class="v neg">'+v+'</div><div class="n">'+n+'</div></div>').join('')+'</div>';
   const csel='<select id="e5_cen" aria-label="Cenário ativo" style="width:auto;display:inline-block">'+C5.cen.map((c,i)=>'<option value="'+i+'"'+(i===C5.ativo?' selected':'')+'>'+c.nome+'</option>').join('')+'</select>';
   const cenRows=[['Reajuste anual de 2028 em diante',c=>c.ppa?'PPA: '+c.inflIdx.toUpperCase()+(c.realin?' + realinhamento':''):NF1.format(c.reaj)+'%'],['Inflação anual',c=>c.ppa?'PPA: '+c.inflIdx.toUpperCase():NF1.format(c.infl)+'%'],['Taxa de desconto financeira (juros)',c=>c.ppa?'PPA: '+c.jurosIdx.toUpperCase():NF1.format(c.desc)+'%'],['Taxa de oportunidade do capital',c=>c.ppa?'PPA: '+c.jurosIdx.toUpperCase():NF1.format(c.rop)+'%'],['Inadimplência de 2028 em diante',c=>c.ppa&&c.inadFonte==='ppa'?'PPA':c.inad==null?'estudo base ('+fp(O4.tot.inadS)+')':NF1.format(c.inad)+'%'],['Variação anual da inadimplência',c=>NF1.format(c.passo)+' p.p.'],['Crescimento / perda da carteira',c=>NF1.format(c.cresc)+'% / '+NF1.format(c.perda)+'%']];
   const resRows=[['Redução nominal acumulada de arrecadação até '+C5.h1,x=>x.h1.cImpA],['Redução nominal acumulada de arrecadação até '+C5.h2,x=>x.h2.cImpA],['Redução nominal acumulada de faturamento até '+C5.h2,x=>x.h2.cImpF],['Impacto real acumulado na arrecadação até '+C5.h2,x=>x.h2.cRA],['VPL da arrecadação até '+C5.h1,x=>x.h1.cVA],['VPL da arrecadação até '+C5.h2,x=>x.h2.cVA],['VPL do faturamento até '+C5.h2,x=>x.h2.cVF],['Arrecadação capitalizada até '+C5.h2+' (custo de oportunidade)',x=>x.h2.cap]];
   const cenT='<div class="tw"><table><thead><tr><th>Premissa (hipótese editável)</th>'+C5.cen.map((c,i)=>'<th>'+c.nome+(i===C5.ativo?' · ativo':'')+'</th>').join('')+'</tr></thead><tbody>'+cenRows.map(([l,f])=>'<tr><td>'+l+'</td>'+C5.cen.map(c=>'<td>'+f(c)+'</td>').join('')+'</tr>').join('')+'<tr class="sec"><td colspan="4">Resultado (R$)</td></tr>'+resRows.map(([l,f])=>'<tr><td>'+l+'</td>'+O5.cenarios.map(x=>'<td class="neg">'+brl(f(x))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
   const cenCard='<div class="card"><h3>A · Cenários e premissas de longo prazo</h3><p class="sub">Cenário ativo: '+csel+'. As premissas do cenário ativo (reajuste, inflação, taxa de desconto, inadimplência, carteira) são editadas ao lado, no grupo «Estudo 6». Conservador, Referência e Sensibilidade são hipóteses ilustrativas, não projeções. O cenário «PPA 2026» busca no plano plurianual, ano a ano, a inflação, os juros, o realinhamento tarifário e, se escolhido, a inadimplência.</p>'+cenT+'</div>';
+  const tm=O4.c4.tarMin,eC=O4.c4.esgCol,eT=O4.c4.esgTrat,NLn=O4.A.N+(C5.cortFat!==false?O4.A.Nc:0);
+  const bRow=(l,n,N,a,b,cl)=>'<tr'+(cl?' class="'+cl+'"':'')+'><td>'+l+'</td><td>'+int(n)+'</td><td>'+int(N)+'</td><td>'+(n?brl2(N/n):'—')+'</td><td>'+(a==null?'—':'<span class="neg">'+sg(a)+'</span>')+'</td><td>'+(b==null?'—':'<span class="neg">'+sg(b)+'</span>')+'</td></tr>';
+  const baseT='<div class="tw"><table><thead><tr><th>Grupo</th><th>Economias</th><th>Conta normal mensal (R$)</th><th>Valor por economia (R$)</th><th>Redução nominal de arrecadação até '+C5.h1+'</th><th>Redução nominal de arrecadação até '+C5.h2+'</th></tr></thead><tbody>'+bRow('Novas economias ('+BN+')',O4.A.ecoTS,NLn,h1.cImpAn,h2.cImpAn)+(X.on?bRow('Atuais · sem cobrança de esgoto',X.nS,X.nS*tm)+bRow('Atuais · esgoto coletado (56,2%)',X.nC,X.nC*(tm+eC))+bRow('Atuais · esgoto tratado (93,8%)',X.nT,X.nT*(tm+eT))+bRow('Total das economias atuais',X.eco,X.N,h1.cImpAx,h2.cImpAx,'tot')+bRow('Carteira do estudo 6',O4.A.ecoTS+X.eco,NLn+X.N,h1.cImpA,h2.cImpA,'tot'):'')+'</tbody></table></div>';
+  const baseCard='<div class="card"><h3>Base do estudo 6 · '+(X.on?int(O4.A.ecoTS+X.eco)+' economias (meta contratual)':'novas economias')+'</h3><p class="sub">'+(X.on?'As <b>novas</b> vêm do '+BN+'. As <b>atuais</b> vêm do relatório de economias com tarifa social hoje (9.879 em todas as situações; usadas '+int(C.tsHoje)+', proporcionais): água normal e água + esgoto normal sem cobrança de esgoto (água 66,72); esgoto coletado 56,2% (66,72 + 37,49 = 104,21); esgoto tratado 93,8% (66,72 + 62,58 = 129,30). Elas já têm o desconto desde janeiro de 2027. Os números de cada tipo são editáveis no grupo «Estudo 6». A última ligação do estudo base entra inteira, por isso a base pode passar de 20.000 em uma economia. A base não cresce até 2052.':'As economias atuais estão desligadas: a projeção mostra só as novas economias. Ligue «Incluir as economias que já têm tarifa social» para ver a base de 20.000 economias.')+'</p>'+baseT+'</div>';
   const hi=y=>y===C5.h1||y===C5.h2;
   const inp=(k,t,v,ph)=>'<input class="yin" type="number" step="0.1" data-k="'+k+'" data-t="'+t+'" value="'+(v==null?'':v)+'" placeholder="'+ph+'" aria-label="Ajuste '+k+' '+t+'">';
-  const annT='<div class="tw"><table class="yt"><thead><tr><th>Ano</th><th>Reajuste</th><th>Ajuste do reajuste (%)</th><th>Tarifa normal</th><th>Tarifa social</th><th>Economias</th><th>FAT sem TS</th><th>FAT com TS</th><th>Impacto FAT</th><th>ARREC sem TS</th><th>ARREC com TS</th><th>Impacto ARREC</th><th>Inad. sem</th><th>Ajuste da inad. (%)</th><th>Inad. com</th><th>Ajuste da inflação (%)</th><th>Juros do ano</th><th>Impacto ÷ receita bruta do PPA</th></tr></thead><tbody>'+rows.map(r=>{const t=r.t,l=t>2027;return '<tr'+(hi(t)?' class="tot"':'')+'><td>'+t+(t===C5.h1||t===C5.h2?' ◀':'')+'</td><td>'+fp(r.rj,2)+'</td><td>'+(l?inp('ovReaj',t,C5.ovReaj[t],sc.ppa?'PPA':NF1.format(sc.reaj)):'')+'</td><td>'+brl2(r.tarN)+'</td><td>'+brl2(r.tarS)+'</td><td>'+int(r.eco)+'</td><td>'+int(r.fS)+'</td><td>'+int(r.fC)+'</td><td class="neg">'+sg(r.impF)+'</td><td>'+int(r.aS)+'</td><td>'+int(r.aC)+'</td><td class="neg">'+sg(r.impA)+'</td><td>'+fp(r.iS)+'</td><td>'+(l?inp('ovInad',t,C5.ovInad[t],'—'):'')+'</td><td>'+fp(r.iC)+'</td><td>'+(l?inp('ovInfl',t,C5.ovInfl[t],sc.ppa?'PPA':NF1.format(sc.infl)):'')+'</td><td>'+fp(r.taxa,2)+'</td><td>'+fp(r.ppaRec?-r.impA/r.ppaRec:0,2)+'</td></tr>'}).join('')+'</tbody></table></div>';
-  const annCard='<div class="card v2"><div class="vb v2b">B · Projeção anual 2027–2052 (valores nominais)</div><p class="sub">Tarifa do ano = tarifa do ano anterior × (1 + reajuste do ano). 2027 respeita o mês de implantação do estudo 4; de 2028 em diante há 12 meses de efeito. Para usar reajustes ou inflação diferentes ano a ano, ou outra inadimplência, preencha os campos de ajuste (valem para o cenário ativo). As linhas de '+C5.h1+' e '+C5.h2+' estão em destaque. A carteira é a mesma em cada ano: não some as economias.</p>'+annT+'</div>';
-  const sumR=[['Novas economias cadastradas',[O4.A.ecoTS,O4.A.ecoTS,O4.A.ecoTS],'n'],['Total de economias com tarifa social',[y27.ecoTot,h1.ecoTot,h2.ecoTot],'n'],['Faturamento acumulado sem a estratégia',[y27.cFS,h1.cFS,h2.cFS],'n'],['Faturamento acumulado com a estratégia',[y27.cFC,h1.cFC,h2.cFC],'n'],['Redução nominal acumulada de faturamento',[y27.cImpF,h1.cImpF,h2.cImpF],'eff'],['Arrecadação acumulada sem a estratégia',[y27.cAS,h1.cAS,h2.cAS],'n'],['Arrecadação acumulada com a estratégia',[y27.cAC,h1.cAC,h2.cAC],'n'],['Redução nominal acumulada de arrecadação',[y27.cImpA,h1.cImpA,h2.cImpA],'eff'],['Impacto real acumulado no faturamento',[y27.cRF,h1.cRF,h2.cRF],'eff'],['Impacto real acumulado na arrecadação',[y27.cRA,h1.cRA,h2.cRA],'eff'],['VPL do impacto no faturamento',[y27.cVF,h1.cVF,h2.cVF],'eff'],['VPL do impacto na arrecadação',[y27.cVA,h1.cVA,h2.cVA],'eff'],['Impacto nominal acumulado por economia (arrecadação)',[y27.porEco,h1.porEco,h2.porEco],'eff'],['Saldo em aberto acumulado com a estratégia',[y27.saldoC,h1.saldoC,h2.saldoC],'n']];
+  const annT='<div class="tw"><table class="yt"><thead><tr><th>Ano</th><th>Reajuste</th><th>Ajuste do reajuste (%)</th><th>Tarifa normal</th><th>Tarifa social</th><th>Economias</th><th>FAT sem TS</th><th>FAT com TS</th><th>Impacto FAT</th><th>ARREC sem TS</th><th>ARREC com TS</th><th>Impacto ARREC</th><th>· das novas</th><th>· das atuais</th><th>Inad. sem</th><th>Ajuste da inad. (%)</th><th>Inad. com</th><th>Ajuste da inflação (%)</th><th>Juros do ano</th><th>Impacto ÷ receita bruta do PPA</th></tr></thead><tbody>'+rows.map(r=>{const t=r.t,l=t>2027;return '<tr'+(hi(t)?' class="tot"':'')+'><td>'+t+(t===C5.h1||t===C5.h2?' ◀':'')+'</td><td>'+fp(r.rj,2)+'</td><td>'+(l?inp('ovReaj',t,C5.ovReaj[t],sc.ppa?'PPA':NF1.format(sc.reaj)):'')+'</td><td>'+brl2(r.tarN)+'</td><td>'+brl2(r.tarS)+'</td><td>'+int(r.eco)+'</td><td>'+int(r.fS)+'</td><td>'+int(r.fC)+'</td><td class="neg">'+sg(r.impF)+'</td><td>'+int(r.aS)+'</td><td>'+int(r.aC)+'</td><td class="neg">'+sg(r.impA)+'</td><td class="neg">'+sg(r.impAn)+'</td><td class="neg">'+sg(r.impAx)+'</td><td>'+fp(r.iS)+'</td><td>'+(l?inp('ovInad',t,C5.ovInad[t],'—'):'')+'</td><td>'+fp(r.iC)+'</td><td>'+(l?inp('ovInfl',t,C5.ovInfl[t],sc.ppa?'PPA':NF1.format(sc.infl)):'')+'</td><td>'+fp(r.taxa,2)+'</td><td>'+fp(r.ppaRec?-r.impA/r.ppaRec:0,2)+'</td></tr>'}).join('')+'</tbody></table></div>';
+  const annCard='<div class="card v2"><div class="vb v2b">B · Projeção anual 2027–2052 (valores nominais)</div><p class="sub">Tarifa do ano = tarifa do ano anterior × (1 + reajuste do ano). 2027 respeita o mês de implantação do estudo 4; de 2028 em diante há 12 meses de efeito e o faturamento contempla as economias da meta contratual ('+(X.on?int(X.eco)+' atuais + ':'')+(C5.cortFat!==false?'novas ativas e cortadas religadas':'novas ativas')+'), sem crescimento da base. Para usar reajustes ou inflação diferentes ano a ano, ou outra inadimplência, preencha os campos de ajuste (valem para o cenário ativo). As linhas de '+C5.h1+' e '+C5.h2+' estão em destaque. A carteira é a mesma em cada ano: não some as economias.</p>'+annT+'</div>';
+  const sumR=[['Novas economias cadastradas',[O4.A.ecoTS,O4.A.ecoTS,O4.A.ecoTS],'n'],['Economias atuais com tarifa social (relatório)',[X.eco,X.eco,X.eco],'n'],['Economias com tarifa social na carteira (novas + atuais)',[y27.ecoTot,h1.ecoTot,h2.ecoTot],'n'],['Faturamento acumulado sem a estratégia',[y27.cFS,h1.cFS,h2.cFS],'n'],['Faturamento acumulado com a estratégia',[y27.cFC,h1.cFC,h2.cFC],'n'],['Redução nominal acumulada de faturamento',[y27.cImpF,h1.cImpF,h2.cImpF],'eff'],['Arrecadação acumulada sem a estratégia',[y27.cAS,h1.cAS,h2.cAS],'n'],['Arrecadação acumulada com a estratégia',[y27.cAC,h1.cAC,h2.cAC],'n'],['Redução nominal acumulada de arrecadação',[y27.cImpA,h1.cImpA,h2.cImpA],'eff'],['    dos quais: novas economias (arrecadação)',[y27.cImpAn,h1.cImpAn,h2.cImpAn],'eff'],['    dos quais: economias atuais (arrecadação)',[y27.cImpAx,h1.cImpAx,h2.cImpAx],'eff'],['    dos quais: novas economias (faturamento)',[y27.cImpFn,h1.cImpFn,h2.cImpFn],'eff'],['    dos quais: economias atuais (faturamento)',[y27.cImpFx,h1.cImpFx,h2.cImpFx],'eff'],['Impacto real acumulado no faturamento',[y27.cRF,h1.cRF,h2.cRF],'eff'],['Impacto real acumulado na arrecadação',[y27.cRA,h1.cRA,h2.cRA],'eff'],['VPL do impacto no faturamento',[y27.cVF,h1.cVF,h2.cVF],'eff'],['VPL do impacto na arrecadação',[y27.cVA,h1.cVA,h2.cVA],'eff'],['Impacto nominal acumulado por economia da carteira (arrecadação)',[y27.porEco,h1.porEco,h2.porEco],'eff'],['Saldo em aberto acumulado com a estratégia',[y27.saldoC,h1.saldoC,h2.saldoC],'n']];
   const fm5=(v,f)=>f==='eff'?'<span class="'+cls(v)+'">'+sg(v)+'</span>':int(v);
   const sumT='<div class="tw"><table><thead><tr><th>Indicador (R$, salvo indicação)</th><th>2027</th><th>Até '+C5.h1+'</th><th>Até '+C5.h2+'</th></tr></thead><tbody>'+sumR.map(([l,a,f])=>'<tr><td>'+l+'</td>'+a.map(v=>'<td>'+fm5(v,f)+'</td>').join('')+'</tr>').join('')+'<tr class="sec"><td colspan="4">Análise complementar: custo de oportunidade (separado do impacto direto, não se soma)</td></tr><tr><td>Redução de arrecadação capitalizada até o fim do horizonte (taxa de oportunidade '+NF1.format(sc.rop)+'%)</td><td>'+fm5(y27.cap,'eff')+'</td><td>'+fm5(h1.cap,'eff')+'</td><td>'+fm5(h2.cap,'eff')+'</td></tr><tr><td>Custo de oportunidade adicional (capitalizado menos nominal)</td><td>'+fm5(y27.custoOp,'eff')+'</td><td>'+fm5(h1.custoOp,'eff')+'</td><td>'+fm5(h2.custoOp,'eff')+'</td></tr></tbody></table></div>';
   const sumCard='<div class="card"><h3>C e D · Resultado acumulado até '+C5.h1+' e até '+C5.h2+'</h3><p class="sub">Valores anuais e acumulados são diferentes: a coluna 2027 é o ano, as outras somam todos os anos desde 2027.</p>'+sumT+'</div>';
@@ -808,7 +839,7 @@ function panelE5(O4,O5){
   const pyrs=ANOS.filter(y=>y<=2052);
   const ppaT='<div class="tw"><table class="yt"><thead><tr><th>Ano</th><th>IPCA</th><th>IGP-M</th><th>CDI</th><th>Selic</th><th>TLP</th><th>TJLP</th><th>Realinhamento tarifário</th><th>Inadimplência do PPA</th><th>Tarifa média de água (R$/m³)</th><th>Receita bruta (R$ mil)</th><th>Reajuste usado no estudo</th><th>Juros usados</th></tr></thead><tbody>'+pyrs.map(y=>{const r=rows.find(z=>z.t===y);return '<tr><td>'+y+'</td>'+['ipca','igpm','cdi','selic','tlp','tjlp','realin','inad'].map(k=>'<td>'+fp(PPA[k][y],2)+'</td>').join('')+'<td>'+brl2(PPA.tarAgua[y]).replace('R$ ','')+'</td><td>'+int(PPA.recBruta[y])+'</td><td>'+fp(r.rj,2)+'</td><td>'+fp(r.taxa,2)+'</td></tr>'}).join('')+'</tbody></table></div>';
   const ppaCard='<div class="card"><h3>Plano plurianual (PPA 2026) · índices e referências</h3><p class="sub">Valores copiados do plano plurianual da concessão. No cenário «PPA 2026» a inflação, os juros, o realinhamento e (opcionalmente) a inadimplência vêm daqui, ano a ano; a receita bruta serve de escala para o peso do estudo (última coluna da projeção anual).</p><details><summary style="cursor:pointer;font-weight:600">Mostrar a tabela do PPA</summary>'+ppaT+'</details></div>';
-  return premCard('e5')+read+kpis+cenCard+ppaCard+annCard+sumCard+rvCard+gr+sensCard;
+  return premCard('e5')+read+kpis+baseCard+cenCard+ppaCard+annCard+sumCard+rvCard+gr+sensCard;
 }
 function wireE5(){
   const s=$('#e5_cen');if(s)s.onchange=()=>{C5.ativo=+s.value;save();buildPanel();schedule()};
@@ -825,7 +856,7 @@ function quadro3(O){
   const cl=(l)=>l[2]?l[2]:null;
   const t='<div class="tw"><table><thead><tr><th>Indicador</th><th>Estudo 1</th><th>Estudo 2</th><th>Estudo 3</th><th>Estudo 4</th>'+(OO6?'<th>Estudo 5</th>':'')+'</tr></thead><tbody>'+L.map(l=>'<tr><td>'+l[0]+'</td>'+(l[2]===0?l[1].map(x=>'<td style="white-space:normal">'+x+'</td>').join(''):cols.map(c=>'<td class="'+(l[2]?cls(l[2](c)):'')+'">'+l[1](c)+'</td>').join(''))+'</tr>').join('')+'</tbody></table></div>';
   const h1=O5.main.h1,h2=O5.main.h2;
-  const e5='<h4 style="margin:14px 0 6px;font-size:13px">Estudo 6 · desdobramento financeiro do estudo 4 no longo prazo</h4><div class="tw"><table><thead><tr><th>Indicador</th><th>Até '+C5.h1+'</th><th>Até '+C5.h2+'</th></tr></thead><tbody><tr><td>Redução nominal acumulada de arrecadação</td><td class="neg">'+sg(h1.cImpA)+'</td><td class="neg">'+sg(h2.cImpA)+'</td></tr><tr><td>Impacto real acumulado na arrecadação ('+C5.anoBase+')</td><td class="neg">'+sg(h1.cRA)+'</td><td class="neg">'+sg(h2.cRA)+'</td></tr><tr><td>VPL do impacto na arrecadação</td><td class="neg">'+sg(h1.cVA)+'</td><td class="neg">'+sg(h2.cVA)+'</td></tr></tbody></table></div>';
+  const e5='<h4 style="margin:14px 0 6px;font-size:13px">Estudo 6 · projeção das 20.000 economias no longo prazo (novas + atuais)</h4><div class="tw"><table><thead><tr><th>Indicador</th><th>Até '+C5.h1+'</th><th>Até '+C5.h2+'</th></tr></thead><tbody><tr><td>Redução nominal acumulada de arrecadação</td><td class="neg">'+sg(h1.cImpA)+'</td><td class="neg">'+sg(h2.cImpA)+'</td></tr><tr><td>Impacto real acumulado na arrecadação ('+C5.anoBase+')</td><td class="neg">'+sg(h1.cRA)+'</td><td class="neg">'+sg(h2.cRA)+'</td></tr><tr><td>VPL do impacto na arrecadação</td><td class="neg">'+sg(h1.cVA)+'</td><td class="neg">'+sg(h2.cVA)+'</td></tr></tbody></table></div>';
   return '<div class="card" style="margin-top:16px"><h3>Quadro 3 · Os estudos de carteira (1 a 5) e o estudo 6</h3><p class="sub">O estudo 4 usa só ativas, tarifa mínima e implantação simultânea; os estudos 1 a 3 usam o faturamento histórico e implantação gradual. Os estudos 1 a 3 também usam, por padrão, o valor por economia (água + esgoto) e o índice histórico de recebimento; os estudos 4 e 5 implantam toda a carteira no mês escolhido, e os 1 a 3 de forma gradual. Compare sem somar. O estudo 6 não é uma nova carteira.</p>'+t+e5+'</div>';
 }
 function panelVal4(){
@@ -850,9 +881,9 @@ function panelVal4(){
    ck('Estudo 4: nenhum incremento por recuperação (impacto de faturamento sempre ≤ 0)',mon.redF.every(v=>v<=1e-9))+
    ck('Estudo 4: consolidado = soma das ligações (faturamento e arrecadação de 2027)',Math.abs(sF-O.tot.impF)<1&&Math.abs(sA-O.tot.impA)<1,'Diferenças: '+NF1.format(sF-O.tot.impF)+' e '+NF1.format(sA-O.tot.impA))+
    ck('Estudo 4: deficit calculado (meta − potencial) não negativo',O.uni.faltaPot>=0)+
-   ck('Estudo 6: 2027 igual ao total do estudo base (faturamento e arrecadação)',Math.abs(r27.impF-BO.tot.impF)<1&&Math.abs(r27.impA-BO.tot.impA)<1)+
+   ck('Estudo 6: 2027 das novas economias igual ao total do estudo base (faturamento e arrecadação)',Math.abs(r27.impFn-BO.tot.impF)<1&&Math.abs(r27.impAn-BO.tot.impA)<1)+ck('Estudo 6: carteira = novas + economias atuais (faturamento e arrecadação de todos os anos)',O5.main.rows.every(r=>Math.abs(r.impF-r.impFn-r.impFx)<1e-6*Math.max(1,Math.abs(r.impF))&&Math.abs(r.impA-r.impAn-r.impAx)<1e-6*Math.max(1,Math.abs(r.impA))))+ck('Estudo 6: base de '+int(C.metaTotal)+' economias (novas + atuais)',!O5.main.X.on||C5.cortFat===false||Math.abs(O5.main.X.eco+BO.A.ecoTS-C.metaTotal)<=Math.max(1,BO.A.ecoTS-BO.uni.need)+1,'Atuais '+int(O5.main.X.eco)+' + novas '+int(BO.A.ecoTS)+' = '+int(O5.main.X.eco+BO.A.ecoTS))+
    ck('Estudo 6: tarifa de cada ano = tarifa do ano anterior × (1 + reajuste do ano)',O5.main.rows.every((r,i)=>!i||Math.abs(r.tarN-O5.main.rows[i-1].tarN*(1+r.rj))<1e-9))+
-   ck('Estudo 6: 2028 em diante com 12 meses de efeito (impacto de faturamento = −desconto × faturamento sem TS)',O5.main.rows.slice(1).every(r=>Math.abs(r.impF+r.fS*(C.desconto/100)*(C4.efetiv/100))<1e-6*Math.max(1,r.fS)))+
+   ck('Estudo 6: 2028 em diante com 12 meses de efeito (impacto de faturamento = −desconto × faturamento sem TS)',O5.main.rows.slice(1).every(r=>Math.abs(r.impF+r.fSn*(C.desconto/100)*(C4.efetiv/100)+r.fSx*(C.desconto/100))<1e-6*Math.max(1,r.fS)))+
    (OO6?ck('Estudo 5: cortadas sem efeito financeiro (faturamento, desconto e arrecadação zero)',OO6.sel.filter(u=>u.cort).every(u=>u.nMes===0&&u.redMes===0))+ck('Estudo 5: cortadas entram antes das ativas',!OO6.sel.some(u=>!u.cort)||OO6.U.filter(u=>u.cort&&u.man!=='OUT').every(u=>u.sel))+ck('Estudo 5: consolidado = soma das ligações selecionadas',Math.abs(OO6.sel.reduce((a,u)=>a+u.imp27A,0)-OO6.tot.impA)<1)+ck('Estudo 5: meta de economias atingida',OO6.uni.falta<=0.5,OO6.uni.falta>0.5?'Faltam '+int(OO6.uni.falta)+' economias.':''):'')+
    ck('Estudo 6: nominal, real e VPL calculados separadamente',isFinite(O5.main.h2.cRA)&&isFinite(O5.main.h2.cVA))+
    '</tbody></table></div></div>';
@@ -867,7 +898,7 @@ function vigFor(key){
   if(key==='e3')return com.concat([['Meta de novas economias',int(Math.max(0,C.metaTotal-C.tsHoje))]],gr);
   if(key==='e4')return com.slice(0,4).concat(mes,[['Critérios de perfil',C4.usarFiltros?'ligados':'desligados']]);
   if(key==='e6c')return com.slice(0,4).concat(mes);
-  const sc=C5.cen[C5.ativo];return [['Carteira projetada',C5.base==='5'?'Estudo 5':'Estudo 4'],['Cenário ativo',sc.nome],['Horizontes',C5.h1+' e '+C5.h2],['Ano-base dos valores reais',C5.anoBase],['Inflação',sc.ppa?'PPA: '+sc.inflIdx.toUpperCase():NF1.format(sc.infl)+'% a.a.'],['Juros (desconto e oportunidade)',sc.ppa?'PPA: '+sc.jurosIdx.toUpperCase():NF1.format(sc.desc)+'% a.a.'],['Reajuste tarifário',sc.ppa?'PPA: inflação'+(sc.realin?' + realinhamento':''):NF1.format(sc.reaj)+'% a.a.'],['Inadimplência de 2028 em diante',sc.ppa&&sc.inadFonte==='ppa'?'PPA':sc.inad==null?'do estudo base':NF1.format(sc.inad)+'%'],['Mês de implantação',MESN[C4.mesImpl-1]],['Desconto',C.desconto+'%']];
+  const sc=C5.cen[C5.ativo];return [['Carteira projetada',C5.base==='5'?'Estudo 5':'Estudo 4'],['Economias atuais incluídas',C5.exOn!==false?int(C5.exSem+C5.exCol+C5.exTrat)+' (sem esgoto '+int(C5.exSem)+' · coletado '+int(C5.exCol)+' · tratado '+int(C5.exTrat)+')':'não'],['Cenário ativo',sc.nome],['Horizontes',C5.h1+' e '+C5.h2],['Ano-base dos valores reais',C5.anoBase],['Inflação',sc.ppa?'PPA: '+sc.inflIdx.toUpperCase():NF1.format(sc.infl)+'% a.a.'],['Juros (desconto e oportunidade)',sc.ppa?'PPA: '+sc.jurosIdx.toUpperCase():NF1.format(sc.desc)+'% a.a.'],['Reajuste tarifário',sc.ppa?'PPA: inflação'+(sc.realin?' + realinhamento':''):NF1.format(sc.reaj)+'% a.a.'],['Inadimplência de 2028 em diante',sc.ppa&&sc.inadFonte==='ppa'?'PPA':sc.inad==null?'do estudo base':NF1.format(sc.inad)+'%'],['Mês de implantação',MESN[C4.mesImpl-1]],['Desconto',C.desconto+'%']];
 }
 function premCard(key){
   const P=PREM[key],li=a=>'<ul class="pts">'+a.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
@@ -937,6 +968,13 @@ CAMPOS.push({g:'Estudo 4 · clientes ativos',f:[
 CAMPOS.push({g:'Estudo 6 · longo prazo',f:[
  {k:'c5_ativo',t:'s',num:1,l:'Cenário ativo',h:'Os campos abaixo editam o cenário escolhido. Os valores iniciais dos três cenários são hipóteses ilustrativas, não previsões oficiais.',o:[[0,'Conservador'],[1,'Referência'],[2,'Sensibilidade'],[3,'PPA 2026']],get:()=>C5.ativo,set:v=>{C5.ativo=v;setTimeout(buildPanel,0)}},
  {k:'c5g_base',t:'s',l:'Carteira projetada pelo estudo 6',h:'Estudo 4 (só ativas) ou estudo 5 (ativas + cortadas só como número). Usa a carteira, o mês de implantação e os valores do estudo escolhido.',o:[['4','Estudo 4 · só ativas'],['5','Estudo 5 · ativas + cortadas (número)']],get:()=>C5.base,set:v=>{C5.base=v}},
+ {k:'c5g_cortFat',t:'c',l:'Faturar as cortadas religadas no longo prazo (carteira de 20.000 economias)',h:'Ligado (padrão): de 2028 em diante a carteira projetada fatura todas as economias da meta contratual, incluindo as cortadas do estudo base, que em 2027 contam só como número. Desligado: só as ativas faturam, como em 2027. A base de economias não cresce até 2052.',get:()=>C5.cortFat,set:v=>{C5.cortFat=v}},
+ {k:'c5g_exOn',t:'c',l:'Incluir as economias que já têm tarifa social (base de 20.000 economias)',h:'Ligado (padrão): o estudo 6 projeta as 20.000 economias da meta contratual: as novas do estudo base mais as 9.873 que já têm tarifa social hoje, cada uma pelo valor do seu tipo de cobrança. As atuais já recebem o desconto desde janeiro de 2027 (não há mês de implantação). Desligado: só as novas.',get:()=>C5.exOn,set:v=>{C5.exOn=v}},
+ G5g('exSem','Economias atuais sem cobrança de esgoto','Água normal e água + esgoto normal. Relatório: 2.150 (de 9.879 no total); usado o valor proporcional que fecha 9.873. Pagam só a tarifa mínima de água.',{min:0,step:1,u:'economias'}),
+ G5g('exCol','Economias atuais com esgoto coletado (56,2%)','Relatório: 4.098. Valor usado proporcional. Pagam água + esgoto coletado por economia.',{min:0,step:1,u:'economias'}),
+ G5g('exTrat','Economias atuais com esgoto tratado (93,8%)','Relatório: 3.631 (inclui 1 do Público PMP). Valor usado proporcional. Pagam água + esgoto tratado por economia.',{min:0,step:1,u:'economias'}),
+ G5g('exInad','Inadimplência das economias atuais','Em branco, usa a mesma inadimplência da carteira nova, ano a ano. Preencha para fixar um valor só para as atuais.',{nullable:1,ph:'= carteira nova',min:0,max:100,step:1,u:'%'}),
+ {k:'c5g_inadCort',t:'s',l:'Inadimplência das cortadas religadas',h:'Histórica: índice de recebimento da própria ligação (padrão). Igual às ativas: hipótese de regularização depois da religação. Vale só com as cortadas faturando.',o:[['hist','Histórica da ligação'],['ativas','Igual à das ativas']],get:()=>C5.inadCort,set:v=>{C5.inadCort=v}},
  {k:'c5p_infl',t:'s',l:'PPA: índice de inflação',h:'Vale só no cenário PPA 2026.',o:[['ipca','IPCA'],['igpm','IGP-M']],get:()=>C5.cen[3].inflIdx,set:v=>{C5.cen[3].inflIdx=v}},
  {k:'c5p_juros',t:'s',l:'PPA: índice de juros (desconto e oportunidade)',h:'Vale só no cenário PPA 2026.',o:[['cdi','CDI'],['selic','Selic'],['tjlp','TJLP'],['tlp','TLP']],get:()=>C5.cen[3].jurosIdx,set:v=>{C5.cen[3].jurosIdx=v}},
  {k:'c5p_realin',t:'c',l:'PPA: somar o realinhamento tarifário ao reajuste',h:'Reajuste do PPA = (1 + inflação) × (1 + realinhamento) − 1. Vale só no cenário PPA 2026.',get:()=>C5.cen[3].realin,set:v=>{C5.cen[3].realin=v}},
@@ -978,7 +1016,7 @@ function buildPanel(){
       if(f.t==='ord4'){w.innerHTML='<label>'+f.l+'</label><div class="ord" id="'+id+'"></div><small>'+f.h+'</small>';fs.appendChild(w);buildOrd4(f);return}
       if(f.t==='ordG'||f.t==='ordD'){w.innerHTML='<label>'+f.l+'</label><div class="ord" id="'+id+'"></div><small>'+f.h+'</small>';fs.appendChild(w);buildOrd(f);return}
       w.innerHTML='<label for="'+id+'">'+f.l+'</label><div class="inp"><input type="number" id="'+id+'" min="'+(f.min??'')+'" max="'+(f.max??'')+'" step="'+f.step+'" inputmode="decimal"><span class="unit">'+f.u+'</span></div><small>'+f.h+'</small>';
-      fs.appendChild(w);const el=w.querySelector('input');const cur=gv();el.value=cur==null?'':cur;if(f.nullable)el.placeholder='= estudo 4';
+      fs.appendChild(w);const el=w.querySelector('input');const cur=gv();el.value=cur==null?'':cur;if(f.nullable)el.placeholder=f.ph||'= estudo 4';
       el.oninput=()=>{if(f.nullable&&el.value===''){sv(null);save();schedule();return}let v=parseFloat(el.value);if(isNaN(v))return;if(f.min!=null)v=Math.max(f.min,v);if(f.max!=null)v=Math.min(f.max,v);sv(v);save();schedule()};
     });
   });
