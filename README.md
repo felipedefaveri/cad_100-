@@ -21,15 +21,17 @@ Seis estudos para ampliar as economias com tarifa social (hoje 9.873; meta insti
 
 Conta por economia (todos os estudos): água R$ 66,72 (já com o reajuste de 2027); com esgoto ativo soma R$ 37,49 (coletado) ou R$ 62,58 (tratado); desconto da tarifa social de 50%. A arrecadação usa o índice histórico de recebimento de cada ligação.
 
-## Versão só do Estudo 4 (clientes ativos, implantação em janeiro)
+## Versão só do Estudo 4 (clientes ativos, entrada em dez/26 e 2027)
 
-Arquivos novos, independentes dos principais acima (que continuam como estavam). Trazem apenas o Estudo 4, já com o mês de implantação em **janeiro**, o pior cenário (12 meses de efeito em 2027). O mês pode ser alterado.
+Arquivos independentes dos principais acima (que continuam como estavam). Trazem apenas o Estudo 4. A meta é **incrementar 10.127 economias** (de 9.873 para 20.000). Por padrão **todas entram em dez/26**; o simulador permite escolher quantas economias entram em dez/26 e em que mês de 2027 entra o restante, e os resultados se ajustam.
 
 | Arquivo | Para que serve |
 |---|---|
-| `simulador_estudo4_clientes_ativos_2027.html` | Simulador interativo só com o Estudo 4 (abre no navegador, sem instalar). Premissas à esquerda, resultado mês a mês, comparativo por mês de implantação, impacto anualizado, sensibilidade da inadimplência, lista de ligações e validação. |
-| `ANALITICO_ESTUDO4_CLIENTES_ATIVOS_2027.xlsx` | Analítico só do Estudo 4: uma linha por ligação selecionada, com a conta normal, a conta social e o faturamento e a arrecadação de cada mês. O mês de implantação está na aba Premissas (padrão 1 = janeiro) e as abas recalculam. Inclui resumo mensal, impacto anualizado e comparativo dos 12 meses. |
+| `simulador_estudo4_clientes_ativos_2027.html` | Simulador interativo só com o Estudo 4 (abre no navegador, sem instalar). Parâmetros: economias em dez/26 e mês de entrada do restante em 2027. Mostra mês a mês (dez/26 + 2027), acumulado 2026+2027, impacto anualizado, sensibilidade da inadimplência, aba **Bairros e mapa**, lista de ligações e validação. |
+| `ANALITICO_ESTUDO4_CLIENTES_ATIVOS_2027.xlsx` | Analítico só do Estudo 4: uma linha por ligação selecionada, com a conta normal, a conta social e o faturamento e a arrecadação de dez/26 e de cada mês de 2027. Na aba Premissas: economias em dez/26 (C11) e mês do restante (C10); as abas recalculam. Inclui resumo mensal, acumulado, impacto anualizado, comparativo por mês e a aba Bairros (economias por bairro e situação na malha IBGE). |
 
-Resultado padrão (janeiro): 9.010 ligações, 10.128 novas economias, base de 20.001; impacto de −R$ 5.905.143 no faturamento e −R$ 5.508.425 na arrecadação em 2027, igual ao anualizado.
+Resultado padrão (todas em dez/26): 9.010 ligações, 10.128 novas economias, base de 20.001; arrecadação −R$ 459 mil em dez/26, −R$ 5,51 mi em 2027 e −R$ 5,97 mi no acumulado (faturamento −R$ 6,40 mi); perda anual recorrente de −R$ 5,51 mi.
+
+**Bairros e mapa.** Cada ligação é ligada ao bairro do cadastro comercial e o bairro às manchas de comunidade do IBGE (`Area_de_comunidade_2026_1.gpkg`) e à delimitação da concessionária, pela interseção com a malha de bairros (`petropolis_shapefile.zip`). Status por bairro: mancha IBGE 6.901 economias (68,1%), só delimitação da concessionária 877 (8,7%), bairro sem mancha na malha 1.778 (17,6%), sem correspondência 572 (5,6%: Vila Constância e Q. Italiano). Limite: é a mancha do bairro, não a posição exata da ligação (faltam latitude e longitude por ligação). O PLHIS ainda não foi cruzado.
 
 `versoes_anteriores/` guarda versões antigas dos arquivos.
