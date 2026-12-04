@@ -27,10 +27,11 @@ Arquivos independentes dos principais acima (que continuam como estavam). Trazem
 
 | Arquivo | Para que serve |
 |---|---|
-| `simulador_estudo4_clientes_ativos_2027.html` | Simulador interativo só com o Estudo 4 (abre no navegador, sem instalar). Mostra dez/26 + 2027 mês a mês, acumulado 2026+2027, impacto anualizado, sensibilidade da inadimplência, lista de ligações e validação. |
+| `simulador_estudo4_clientes_ativos_2027.html` | Simulador interativo só com o Estudo 4 (abre no navegador, sem instalar). Tem 6 cenários prontos (botões) e mostra dez/26 + 2027 mês a mês, acumulado 2026+2027, impacto anualizado, sensibilidade da inadimplência, lista de ligações e validação. |
 | `ANALITICO_ESTUDO4_CLIENTES_ATIVOS_2027.xlsx` | Analítico por ligação, com a conta normal, a conta social e o faturamento e a arrecadação de dez/26 e de cada mês de 2027. Na aba Premissas: economias em dez/26 (C11) e mês do restante (C10); as abas recalculam. |
-| `BAIRROS_ESTUDO4_ECONOMIAS_E_MANCHAS.xlsx` | Relação de bairros: ligações, economias, % e situação do bairro na malha de comunidades (IBGE e delimitação da concessionária), com a lista das comunidades por bairro. |
-| `MAPA_COMUNIDADES_BAIRROS_ESTUDO4.png` | Mapa (imagem) com os bairros que têm economias selecionadas e as manchas de comunidade, com o número de economias por bairro. |
+| `BAIRROS_ESTUDO4_ECONOMIAS_E_MANCHAS.xlsx` | Relação de bairros: economias residenciais sem tarifa social hoje (total do bairro), economias na meta, % e situação do bairro na malha de comunidades (IBGE e delimitação da concessionária), com a lista das comunidades por bairro. |
+| `EMAIL_ESTUDO4_CENARIOS.html` | Rascunho do e-mail (abre no navegador; botão Copiar): 6 cenários com impacto em dez/26, 2027 e total dez/26 a dez/27, mapa, bairros e passo a passo do simulador. |
+| `MAPA_COMUNIDADES_BAIRROS_ESTUDO4.png` | Mapa (imagem) com os bairros que têm economias selecionadas e as manchas de comunidade, com o total de economias residenciais por bairro. |
 
 Resultado padrão (todas em dez/26): 9.010 ligações, 10.128 novas economias, base de 20.001; arrecadação −R$ 459 mil em dez/26, −R$ 5,51 mi em 2027 e −R$ 5,97 mi no acumulado; perda anual recorrente de −R$ 5,51 mi.
 
