@@ -27,13 +27,15 @@ Arquivos independentes dos principais acima (que continuam como estavam). Trazem
 
 | Arquivo | Para que serve |
 |---|---|
-| `simulador_estudo4_clientes_ativos_2027.html` | Simulador interativo só com o Estudo 4 (abre no navegador, sem instalar). Tem 6 cenários prontos (botões) e mostra dez/26 + 2027 mês a mês, acumulado 2026+2027, impacto anualizado, sensibilidade da inadimplência, lista de ligações e validação. |
+| `simulador_estudo4_clientes_ativos_2027.html` | Simulador interativo só com o Estudo 4 (abre no navegador, sem instalar). Tem passo a passo na própria página, 4 cenários prontos (botões) e mostra dez/26 + 2027 mês a mês, acumulado 2026+2027, impacto anualizado, sensibilidade da inadimplência, lista de ligações e validação. |
 | `ANALITICO_ESTUDO4_CLIENTES_ATIVOS_2027.xlsx` | Analítico por ligação, com a conta normal, a conta social e o faturamento e a arrecadação de dez/26 e de cada mês de 2027. Na aba Premissas: economias em dez/26 (C11) e mês do restante (C10); as abas recalculam. |
 | `BAIRROS_ESTUDO4_ECONOMIAS_E_MANCHAS.xlsx` | Relação de bairros: economias residenciais sem tarifa social hoje (total do bairro), economias na meta, % e situação do bairro na malha de comunidades (IBGE e delimitação da concessionária), com a lista das comunidades por bairro. |
-| `EMAIL_ESTUDO4_CENARIOS.html` | Rascunho do e-mail (abre no navegador; botão Copiar): 6 cenários com impacto em dez/26, 2027 e total dez/26 a dez/27, mapa, bairros e passo a passo do simulador. |
+| `EMAIL_ESTUDO4_CENARIOS.html` | Rascunho do e-mail (abre no navegador; botão Copiar): 4 cenários (restante entrando de jan a mar/27) com impacto em dez/26, 2027 e total dez/26 a dez/27, mapa e bairros. |
 | `MAPA_COMUNIDADES_BAIRROS_ESTUDO4.png` | Mapa (imagem) com os bairros que têm economias selecionadas e as manchas de comunidade, com o total de economias residenciais por bairro. |
 
-Resultado padrão (todas em dez/26): 9.010 ligações, 10.128 novas economias, base de 20.001; arrecadação −R$ 459 mil em dez/26, −R$ 5,51 mi em 2027 e −R$ 5,97 mi no acumulado; perda anual recorrente de −R$ 5,51 mi.
+**Tarifa:** em 2026 não há reajuste. Dez/26 usa a tarifa atual (água R$ 61,10, que é o valor de 2027 dividido por 1,092049) e 2027 usa o valor com reajuste de 9,2049% (água R$ 66,72). O reajuste é um parâmetro do simulador e da aba Premissas do Excel.
+
+Resultado padrão (todas em dez/26): 9.010 ligações, 10.128 novas economias, base de 20.001; arrecadação −R$ 420 mil em dez/26, −R$ 5,51 mi em 2027 e −R$ 5,93 mi no acumulado; perda anual recorrente de −R$ 5,51 mi.
 
 Bairros (cenário padrão): mancha IBGE 6.901 economias (68,1%), só delimitação da concessionária 877 (8,7%), bairro sem mancha na malha 1.778 (17,6%), sem correspondência 572 (5,6%: Vila Constância e Q. Italiano). Limite: é a situação do bairro, não a posição exata da ligação. O PLHIS ainda não foi cruzado.
 
