@@ -499,7 +499,7 @@ function save(){try{const c={};CK.forEach(k=>c[k]=C[k]);localStorage.setItem('ts
 // ---------- campos
 const GC=(k,l,h,o)=>Object.assign({k:'c_'+k,l,h,t:'n',get:()=>C[k],set:v=>{C[k]=v}},o);
 const G4=(k,l,h,o)=>Object.assign({k:'c4_'+k,l,h,t:'n',get:()=>C4[k],set:v=>{C4[k]=v}},o);
-const PRE=[['1','Tudo em dez/26',1e9,1],['2','8.000 em dez/26 · resto em jan/27',8000,1],['3','8.000 em dez/26 · resto em mar/27',8000,3],['4','Nada em 2026 · tudo em mar/27',0,3]];
+const PRE=[['1','Tudo em dez/26',1e9,1],['2','8.000 em dez/26 · resto em jan/27',8000,1],['3','5.000 em dez/26 · resto em jan/27',5000,1],['4','Nada em 2026 · tudo em jan/27',0,1]];
 const CAMPOS=[
  {g:'Entrada das economias',open:1,f:[
   {k:'c4_pre',t:'pre',l:'Cenários prontos',h:'Clique para carregar um cenário. Depois você pode alterar os dois campos abaixo e criar o seu. O passo a passo completo está no topo da página.'},
