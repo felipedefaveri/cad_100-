@@ -23,15 +23,17 @@ Conta por economia (todos os estudos): água R$ 66,72 (já com o reajuste de 202
 
 ## Versão só do Estudo 4 (clientes ativos, entrada em dez/26 e 2027)
 
-Arquivos independentes dos principais acima (que continuam como estavam). Trazem apenas o Estudo 4. A meta é **incrementar 10.127 economias** (de 9.873 para 20.000). Por padrão **todas entram em dez/26**; o simulador permite escolher quantas economias entram em dez/26 e em que mês de 2027 entra o restante, e os resultados se ajustam.
+Arquivos independentes dos principais acima (que continuam como estavam). Trazem apenas o Estudo 4. A meta é **incrementar 10.127 economias** (de 9.873 para 20.000). Você define quantas economias entram em dez/26 (de 0 a 10.127, por campo ou controle deslizante) e o mês de 2027 em que entra o restante; os resultados se ajustam.
 
 | Arquivo | Para que serve |
 |---|---|
-| `simulador_estudo4_clientes_ativos_2027.html` | Simulador interativo só com o Estudo 4 (abre no navegador, sem instalar). Parâmetros: economias em dez/26 e mês de entrada do restante em 2027. Mostra mês a mês (dez/26 + 2027), acumulado 2026+2027, impacto anualizado, sensibilidade da inadimplência, aba **Bairros e mapa**, lista de ligações e validação. |
-| `ANALITICO_ESTUDO4_CLIENTES_ATIVOS_2027.xlsx` | Analítico só do Estudo 4: uma linha por ligação selecionada, com a conta normal, a conta social e o faturamento e a arrecadação de dez/26 e de cada mês de 2027. Na aba Premissas: economias em dez/26 (C11) e mês do restante (C10); as abas recalculam. Inclui resumo mensal, acumulado, impacto anualizado, comparativo por mês e a aba Bairros (economias por bairro e situação na malha IBGE). |
+| `simulador_estudo4_clientes_ativos_2027.html` | Simulador interativo só com o Estudo 4 (abre no navegador, sem instalar). Mostra dez/26 + 2027 mês a mês, acumulado 2026+2027, impacto anualizado, sensibilidade da inadimplência, lista de ligações e validação. |
+| `ANALITICO_ESTUDO4_CLIENTES_ATIVOS_2027.xlsx` | Analítico por ligação, com a conta normal, a conta social e o faturamento e a arrecadação de dez/26 e de cada mês de 2027. Na aba Premissas: economias em dez/26 (C11) e mês do restante (C10); as abas recalculam. |
+| `BAIRROS_ESTUDO4_ECONOMIAS_E_MANCHAS.xlsx` | Relação de bairros: ligações, economias, % e situação do bairro na malha de comunidades (IBGE e delimitação da concessionária), com a lista das comunidades por bairro. |
+| `MAPA_COMUNIDADES_BAIRROS_ESTUDO4.png` | Mapa (imagem) com os bairros que têm economias selecionadas e as manchas de comunidade, com o número de economias por bairro. |
 
-Resultado padrão (todas em dez/26): 9.010 ligações, 10.128 novas economias, base de 20.001; arrecadação −R$ 459 mil em dez/26, −R$ 5,51 mi em 2027 e −R$ 5,97 mi no acumulado (faturamento −R$ 6,40 mi); perda anual recorrente de −R$ 5,51 mi.
+Resultado padrão (todas em dez/26): 9.010 ligações, 10.128 novas economias, base de 20.001; arrecadação −R$ 459 mil em dez/26, −R$ 5,51 mi em 2027 e −R$ 5,97 mi no acumulado; perda anual recorrente de −R$ 5,51 mi.
 
-**Bairros e mapa.** Cada ligação é ligada ao bairro do cadastro comercial e o bairro às manchas de comunidade do IBGE (`Area_de_comunidade_2026_1.gpkg`) e à delimitação da concessionária, pela interseção com a malha de bairros (`petropolis_shapefile.zip`). Status por bairro: mancha IBGE 6.901 economias (68,1%), só delimitação da concessionária 877 (8,7%), bairro sem mancha na malha 1.778 (17,6%), sem correspondência 572 (5,6%: Vila Constância e Q. Italiano). Limite: é a mancha do bairro, não a posição exata da ligação (faltam latitude e longitude por ligação). O PLHIS ainda não foi cruzado.
+Bairros (cenário padrão): mancha IBGE 6.901 economias (68,1%), só delimitação da concessionária 877 (8,7%), bairro sem mancha na malha 1.778 (17,6%), sem correspondência 572 (5,6%: Vila Constância e Q. Italiano). Limite: é a situação do bairro, não a posição exata da ligação. O PLHIS ainda não foi cruzado.
 
 `versoes_anteriores/` guarda versões antigas dos arquivos.
