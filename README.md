@@ -44,4 +44,11 @@ Bairros (cenário padrão): mancha IBGE 6.901 economias (68,1%), só delimitaç�
 
 ### Simulações por tipo de esgoto (no mesmo simulador)
 
-O painel do simulador tem o grupo **Simulação: quais ligações entram**, com 4 simulações sobre a mesma base (sem ligações que já têm tarifa social, com o orçamento de 1.200 inclusões contado dentro da meta): **Estudo 4** (todas as ativas), **Simulação 1** (ativas com esgoto ativo de 93,8%, complemento com ativas de 56,2%), **Simulação 2** (ativas sem cobrança de esgoto + 56,2%, complemento com cortadas só como número) e **Simulação 3** (ativas só com cobrança de esgoto, 56,2% e 93,8%, complemento com ativas sem esgoto e cortadas; leitura assumida, ajustável). Cada simulação tem a opção *Completar com as outras ligações*: desligada, entra só o grupo principal e o total fica abaixo da meta (ex.: Simulação 1 sozinha traz 1.985 economias). Os grupos podem ser alterados (simulação *Personalizada*). A aba *Compilado* mostra as 4 lado a lado, com e sem complemento.
+O painel do simulador tem o grupo **Simulação: quais ligações entram**, com 4 simulações sobre a mesma base (sem ligações que já têm tarifa social, com o orçamento de 1.200 inclusões contado dentro da meta), numeradas da de maior para a de menor impacto na arrecadação quando completam a meta (premissas padrão, tudo em dez/26, total dez/26 a dez/27 com orçamento):
+
+1. **Simulação 1** (−R$ 5,84 mi): ativas só com cobrança de esgoto (56,2% e 93,8%); complemento com ativas sem esgoto e cortadas (leitura assumida, ajustável).
+2. **Simulação 2** (−R$ 5,64 mi): todas as ativas (Estudo 4).
+3. **Simulação 3** (−R$ 5,13 mi): ativas com esgoto ativo de 93,8%; complemento com ativas de 56,2%.
+4. **Simulação 4** (−R$ 4,70 mi): ativas sem cobrança de esgoto + 56,2%; complemento com cortadas só como número.
+
+Cada simulação tem a opção *Completar com as outras ligações*: desligada, entra só o grupo principal e o total fica abaixo da meta (ex.: a Simulação 3 sozinha traz 1.985 economias). Os grupos podem ser alterados (*Personalizada*). A aba *Compilado* mostra as 4 lado a lado, com e sem complemento.
