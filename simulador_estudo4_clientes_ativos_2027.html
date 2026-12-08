@@ -375,15 +375,24 @@ function run4(R, c, c4, manual, O3) {
   const sel = cand.filter(u => u.sel);
   const e26 = Math.min(need, Math.max(0, c4.eco26 == null ? need : c4.eco26));
   for (const u of sel) u.in26 = u.antes < e26 - 1e-9;
+  // cronograma do restante em 2027: tudo em mesImpl, ou dividido conforme c4.dist (economias por mes, 12 posicoes)
+  const restTot = Math.max(0, need - e26);
+  let sched = Array(12).fill(0);
+  if (Array.isArray(c4.dist) && c4.dist.length === 12) {
+    let left = restTot; for (let i = 0; i < 12; i++) { const v = Math.max(0, Math.min(left, Math.round(+c4.dist[i] || 0))); sched[i] = v; left -= v; }
+    if (left > 0) { let li = -1; for (let i = 0; i < 12; i++) if (sched[i] > 0) li = i; sched[li < 0 ? Math.min(11, Math.max(0, M - 1)) : li] += left; }
+  } else sched[Math.min(11, Math.max(0, M - 1))] = restTot;
+  { let cum = 0, mi = 0; const lim = sched.map(v => (cum += v)); for (const u of sel) if (!u.in26) { const x = u.antes - e26 + 1e-9; while (mi < 11 && x >= lim[mi]) mi++; u.mEnt = mi + 1; } }
+  const Bm = Array.from({ length: 12 }, () => ({ N: 0, arrS: 0, arrSoc: 0, eco: 0 }));
   const A = { lig: sel.length, ligCort: 0, ecoCort: 0, ecoAt: 0, eco: 0, ecoTS: 0, N: 0, Nc: 0, arrSc: 0, volX: 0, volN: 0, inadW: 0, nAll: 0, Na: 0, Nb: 0, arrSa: 0, arrSb: 0, arrSoca: 0, arrSocb: 0, ecoa: 0, ecob: 0, ligA: 0, ligB: 0, arrS: 0, arrSoc: 0, arrSoc0: 0 };
   for (const u of sel) {
     const e = u.p.eco; if (u.cort) { A.ligCort++; A.ecoCort += e; A.Nc += u.nRef; A.arrSc += u.nRef * (1 - u.iS); } else A.ecoAt += e; A.eco += e; A.ecoTS += q * e; A.N += u.nMes;
     if (!u.cort && u.avg >= 0) { A.volX += u.avg * e; A.volN += e; } A.inadW += (u.inad === null ? 0 : u.inad) * u.nMes;
     A.arrS += u.nMes * (1 - u.iS); A.arrSoc += u.nMes * (1 - d * q) * (1 - u.iC); A.arrSoc0 += u.nMes * (1 - d * q);
-    { const k = u.in26 ? 'a' : 'b'; A['N' + k] += u.nMes; A['arrS' + k] += u.nMes * (1 - u.iS); A['arrSoc' + k] += u.nMes * (1 - d * q) * (1 - u.iC); A['eco' + k] += q * e; A['lig' + (u.in26 ? 'A' : 'B')]++; }
+    { const k = u.in26 ? 'a' : 'b'; A['N' + k] += u.nMes; A['arrS' + k] += u.nMes * (1 - u.iS); A['arrSoc' + k] += u.nMes * (1 - d * q) * (1 - u.iC); A['eco' + k] += q * e; if (!u.in26) { const b = Bm[u.mEnt - 1]; b.N += u.nMes; b.arrS += u.nMes * (1 - u.iS); b.arrSoc += u.nMes * (1 - d * q) * (1 - u.iC); b.eco += q * e; } A['lig' + (u.in26 ? 'A' : 'B')]++; }
     // por ligacao
     u.redMes = u.nMes * d * q; u.arrSemMes = u.nMes * (1 - u.iS); u.arrComMes = u.nMes * (1 - d * q) * (1 - u.iC); u.impArrMes = u.arrComMes - u.arrSemMes;
-    u.m27 = u.in26 ? 12 : 13 - M; u.imp27F = -u.redMes * u.m27; u.imp27A = u.impArrMes * u.m27; u.imp26F = u.in26 ? -u.redMes : 0; u.imp26A = u.in26 ? u.impArrMes : 0; u.entrada = u.in26 ? 'dez/26' : MESN3[M - 1] + '/27'; u.impAnF = -u.redMes * 12; u.impAnA = u.impArrMes * 12;
+    u.m27 = u.in26 ? 12 : 13 - u.mEnt; u.imp27F = -u.redMes * u.m27; u.imp27A = u.impArrMes * u.m27; u.imp26F = u.in26 ? -u.redMes : 0; u.imp26A = u.in26 ? u.impArrMes : 0; u.entrada = u.in26 ? 'dez/26' : MESN3[u.mEnt - 1] + '/27'; u.impAnF = -u.redMes * 12; u.impAnA = u.impArrMes * 12;
   }
   // mensal (2027) e dezembro de 2026
   const mk = () => Array(12).fill(0);
@@ -393,13 +402,13 @@ function run4(R, c, c4, manual, O3) {
   const d26 = { novas: A.ecoa, base: c.tsHoje + A.ecoa, fatSem: A.N * k26, fatCom: (A.Na * (1 - dq) + A.Nb) * k26, arrSem: A.arrS * k26, arrCom: (A.arrSoca + A.arrSb) * k26, lig: A.ligA, k26 };
   d26.impF = d26.fatCom - d26.fatSem; d26.impA = d26.arrCom - d26.arrSem;
   d26.inadS = A.N ? 1 - d26.arrSem / d26.fatSem : 0; d26.inadC = d26.fatCom ? 1 - d26.arrCom / d26.fatCom : 0;
-  let ra = 0, rA = 0, ac2 = A.ecoa, sS = 0, sC = 0;
+  let cN = 0, cAD = 0, ra = 0, rA = 0, ac2 = A.ecoa, sS = 0, sC = 0;
   for (let m = 1; m <= 12; m++) {
-    const i = m - 1, on = m >= M;
-    mon.lig[i] = A.lig; mon.eco[i] = A.eco; mon.novas[i] = (m === M ? A.ecob : 0); ac2 += mon.novas[i]; mon.acum[i] = ac2; mon.base[i] = c.tsHoje + ac2 + orcMes * Math.min(m, orcMeses);
-    mon.fatSem[i] = A.N; mon.fatCom[i] = A.Na * (1 - dq) + A.Nb * (on ? 1 - dq : 1);
+    const i = m - 1; cN += Bm[i].N; cAD += Bm[i].arrSoc - Bm[i].arrS;
+    mon.lig[i] = A.lig; mon.eco[i] = A.eco; mon.novas[i] = Bm[i].eco; ac2 += mon.novas[i]; mon.acum[i] = ac2; mon.base[i] = c.tsHoje + ac2 + orcMes * Math.min(m, orcMeses);
+    mon.fatSem[i] = A.N; mon.fatCom[i] = A.Na * (1 - dq) + A.Nb - dq * cN;
     mon.redF[i] = mon.fatCom[i] - mon.fatSem[i]; ra += mon.redF[i]; mon.redFA[i] = ra;
-    mon.arrSem[i] = A.arrS; mon.arrCom[i] = A.arrSoca + (on ? A.arrSocb : A.arrSb); mon.impA[i] = mon.arrCom[i] - mon.arrSem[i]; rA += mon.impA[i]; mon.impAA[i] = rA;
+    mon.arrSem[i] = A.arrS; mon.arrCom[i] = A.arrSoca + A.arrSb + cAD; mon.impA[i] = mon.arrCom[i] - mon.arrSem[i]; rA += mon.impA[i]; mon.impAA[i] = rA;
     mon.inadS[i] = A.N ? 1 - mon.arrSem[i] / mon.fatSem[i] : 0; mon.inadC[i] = A.N ? 1 - mon.arrCom[i] / mon.fatCom[i] : 0;
     sS += mon.fatSem[i] - mon.arrSem[i]; sC += mon.fatCom[i] - mon.arrCom[i]; mon.saldoS[i] = sS; mon.saldoC[i] = sC;
   }
@@ -407,8 +416,8 @@ function run4(R, c, c4, manual, O3) {
   const tot = { fatSem: sum(mon.fatSem), fatCom: sum(mon.fatCom), arrSem: sum(mon.arrSem), arrCom: sum(mon.arrCom) };
   tot.impF = tot.fatCom - tot.fatSem; tot.impA = tot.arrCom - tot.arrSem;
   tot.inadS = tot.fatSem ? 1 - tot.arrSem / tot.fatSem : 0; tot.inadC = tot.fatCom ? 1 - tot.arrCom / tot.fatCom : 0;
-  const mesesEfeito = 13 - M;
-  const Neff = A.Na * 12 + A.Nb * mesesEfeito;     // conta normal x meses de efeito em 2027
+  const Neff = A.Na * 12 + Bm.reduce((s, b, i) => s + b.N * (12 - i), 0);
+  const mesesEfeito = A.Nb ? (Neff - A.Na * 12) / A.Nb : 13 - M;     // conta normal x meses de efeito em 2027
   const an = { fatN: A.N * 12, fatS: A.N * (1 - dq) * 12, arrN: A.arrS * 12, arrS: A.arrSoc * 12 };
   an.redF = an.fatS - an.fatN; an.redA = an.arrS - an.arrN;
   an.inadS = A.N ? 1 - A.arrS / A.N : 0; an.inadC = A.N ? 1 - A.arrSoc / (A.N * (1 - dq)) : 0;
@@ -452,7 +461,7 @@ function run4(R, c, c4, manual, O3) {
   uni.faltaPot = Math.max(0, c.metaTotal - uni.potencial); uni.atingPot = uni.potencial / c.metaTotal;
   const seg = [1, 2, 3, 4, 5, 6, 7].map(k => ({ k, nome: MOT4[k], lig: U.filter(u => !u.cort && u.et === k).length, eco: U.filter(u => !u.cort && u.et === k).reduce((a, u) => a + u.p.eco, 0) }));
   const perfil = { avg: A.volN ? A.volX / A.volN : 0, inadHist: A.N ? A.inadW / A.N : 0 };
-  return { c4, U, cand, sel, A, mon, d26, tot2, orc, geral, orcTot, e26, tot, an, comp, sens, uni, seg, perfil, tarN, tarS: tarN * (1 - d), M, mesesEfeito, q, d, f, mult };
+  return { c4, U, cand, sel, A, mon, d26, tot2, orc, geral, orcTot, e26, tot, an, comp, sens, uni, seg, perfil, tarN, tarS: tarN * (1 - d), M, sched, mesesEfeito, q, d, f, mult };
 }
 const $=s=>document.querySelector(s);
 const NF=new Intl.NumberFormat('pt-BR'), NF1=new Intl.NumberFormat('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
@@ -496,13 +505,13 @@ function chartCombo(o){
 // ---------- texto das premissas do estudo
 const PREM={
  titulo:'Estudo 4 · Clientes ativos',
- obj:'Medir o impacto na arrecadação e no faturamento de levar a carteira de clientes ativos até a meta de 20.000 economias com tarifa social, o que são 10.127 novas economias. Dessas, 1.200 já estão previstas no orçamento de 2027 (100 por mês) e entram em separado; o estudo acrescenta as demais (8.927). As economias são habilitadas já em dezembro de 2026 (o total é escolhido ao lado) e o restante entra em 2027, no mês escolhido. O resultado mostra dezembro de 2026, cada mês de 2027, o acumulado dos dois anos e o impacto anual recorrente.',
+ obj:'Medir o impacto na arrecadação e no faturamento de levar a carteira de clientes ativos até a meta de 20.000 economias com tarifa social, o que são 10.127 novas economias. Dessas, 1.200 já estão previstas no orçamento de 2027 (100 por mês) e entram em separado; o estudo acrescenta as demais (8.927). As economias são habilitadas já em dezembro de 2026 (o total é escolhido ao lado) e o restante entra em 2027, no mês escolhido ou dividido em até 12 meses. O resultado mostra dezembro de 2026, cada mês de 2027, o acumulado dos dois anos e o impacto anual recorrente.',
  sel:['Base: ligações residenciais, de tipo normal, sem tarifa social, com até 10 economias. Só as ativas faturam.','Ordem de entrada: primeiro as ativas da lista de prioridade (as primeiras 6.000 novas economias da ordem de prioridade da área); depois o restante das ativas, na ordem de prioridade e, em seguida, por menor consumo médio. A ligação entra inteira, até completar a meta de novas economias do estudo (meta menos a base de hoje e menos as inclusões já previstas no orçamento).','Dezembro de 2026 recebe as primeiras economias da ordem de entrada, até o total escolhido; as demais entram em 2027.','Se as ativas não bastam, as cortadas necessárias completam a meta só como número: não são religadas, não faturam, não recebem desconto e não arrecadam. Elas ficam no fim da ordem.','Os critérios de perfil (consumo, aderência, inadimplência histórica) ficam desligados por padrão e podem ser ligados ao lado. Seleção manual (incluir ou excluir) na lista de ligações.'],
  calc:['Valor por economia em 2027 (já com o reajuste de 9,2049%): água R$ 66,72; onde o esgoto é ativo soma R$ 37,49 (esgoto coletado, 56,2%) ou R$ 62,58 (esgoto tratado, 93,8%). Sem esgoto ativo, só a água.','Em 2026 não há reajuste: dezembro de 2026 usa a tarifa atual (água R$ 61,10, esgoto na mesma proporção), ou seja, o valor de 2027 dividido por 1,092049. O reajuste vale a partir de janeiro de 2027.','Conta normal da ligação = valor por economia × economias da ligação. A tarifa social dá 50% de desconto sobre toda a conta (água e esgoto).','As economias habilitadas em dez/26 pagam a conta social em dezembro e em todos os meses de 2027. As demais pagam a conta normal até o mês anterior à entrada e a conta social a partir dele. O quadro mensal mostra o acumulado.','Arrecadação = faturamento × índice histórico de recebimento de cada ligação (índice médio das ativas quando a ligação não tem histórico). As cortadas que fazem número têm faturamento e arrecadação zero.','Inclusões do orçamento: 100 economias por mês a partir de janeiro de 2027 (1.200 no ano), valoradas com a conta média por economia da carteira do estudo, com o mesmo desconto e o mesmo índice de recebimento. Aparecem em separado e somadas ao estudo no total.','Impacto anualizado = o mesmo cálculo com 12 meses de efeito, como se a carteira inteira já estivesse na tarifa social o ano todo.',],
  lim:['O valor das inclusões do orçamento é uma estimativa pela conta média do estudo; se o orçamento tiver outro valor por economia, o total muda.','As cortadas que completam a meta não geram ganho nem custo: o efeito financeiro vem só das ativas. Não há recuperação de cortadas, então nada compensa a redução tarifária.','Com os critérios de perfil desligados, o desconto vale para toda a conta, inclusive de clientes com consumo acima do limite.','Hipótese: 100% dos selecionados concluem o cadastro; a elegibilidade social só é confirmada depois da validação no CRAS/CadÚnico.','A inadimplência é a histórica de cada ligação; melhora no pagamento não é presumida. Valores por competência, sem sazonalidade.','A meta de 20.000 economias é da concessão completa; esta base cobre as comunidades de Petrópolis.']
 };
 // ---------- estado
-const DEF4E=Object.assign({},DEF4,{mesImpl:1,eco26:10127});
+const DEF4E=Object.assign({},DEF4,{mesImpl:1,eco26:10127,modo:'um',nMeses:3,distV:null,distRest:-1});
 const CK=['tsHoje','metaTotal','ecoMax','desconto','limite'];
 let C={...DEF,desempate:[...DEF.desempate],pctMes:[...DEF.pctMes]}, C4=JSON.parse(JSON.stringify(DEF4E)), MAN4={};
 try{const s=localStorage.getItem('ts27e4v2');if(s){const o=JSON.parse(s);CK.forEach(k=>{if(o.C&&o.C[k]!=null)C[k]=o.C[k]});C4={...C4,...(o.C4||{})};if(!Array.isArray(C4.ordem)||C4.ordem.length!==4||new Set(C4.ordem).size!==4)C4.ordem=[...DEF4E.ordem];MAN4=o.M4||{}}}catch(e){}
@@ -512,12 +521,21 @@ const GC=(k,l,h,o)=>Object.assign({k:'c_'+k,l,h,t:'n',get:()=>C[k],set:v=>{C[k]=
 const G4=(k,l,h,o)=>Object.assign({k:'c4_'+k,l,h,t:'n',get:()=>C4[k],set:v=>{C4[k]=v}},o);
 const PRE=[['1','Tudo em dez/26',1e9,1],['2','6.000 em dez/26 · resto em jan/27',6000,1],['3','3.000 em dez/26 · resto em jan/27',3000,1],['4','Nada em 2026 · tudo em jan/27',0,1]];
 function slMax(){return Math.max(0,C.metaTotal-C.tsHoje-Math.max(0,C4.orcMes||0)*Math.min(12,Math.max(0,Math.round(C4.orcMeses||0))))}
-function slSync(){const el=document.getElementById('f_c4_eco26'),rg=document.getElementById('f_c4_eco26_r'),tx=document.getElementById('f_c4_eco26_t');const mx=slMax();C4.eco26=Math.min(mx,Math.max(0,+C4.eco26||0));if(!el)return;el.max=mx;rg.max=mx;el.value=C4.eco26;rg.value=C4.eco26;tx.textContent='Dez/26: '+int(C4.eco26)+' economias · '+MESN[C4.mesImpl-1]+'/27: '+int(mx-C4.eco26)+' economias (meta do estudo '+int(mx)+')'}
+function slSync(){const el=document.getElementById('f_c4_eco26'),rg=document.getElementById('f_c4_eco26_r'),tx=document.getElementById('f_c4_eco26_t');const mx=slMax();C4.eco26=Math.min(mx,Math.max(0,+C4.eco26||0));if(!el)return;el.max=mx;rg.max=mx;el.value=C4.eco26;rg.value=C4.eco26;tx.textContent='Dez/26: '+int(C4.eco26)+' economias · '+(C4.modo==='div'?'2027 (dividido em até '+C4.nMeses+' meses)':MESN[C4.mesImpl-1]+'/27')+': '+int(mx-C4.eco26)+' economias (meta do estudo '+int(mx)+')'}
+function descSch(s){const p=(s||[]).map((v,i)=>v>0?int(v)+' em '+MESES[i]+'/27':null).filter(Boolean);return p.length>1?p.slice(0,-1).join(', ')+' e '+p[p.length-1]:p[0]||'—'}
+function restTot(){const mx=slMax();return Math.max(0,mx-Math.min(+C4.eco26||0,mx))}
+function eqDist(){const r=restTot(),M=C4.mesImpl,n=Math.max(1,Math.min(C4.modo==='div'?Math.max(2,C4.nMeses||2):1,13-M)),a=Array(12).fill(0),b=Math.floor(r/n),x=r-b*n;for(let i=0;i<n;i++)a[M-1+i]=b+(i<x?1:0);return a}
+function curDist(){if(C4.modo!=='div')return null;if(Array.isArray(C4.distV)&&C4.distV.length===12&&C4.distRest===restTot())return C4.distV;return eqDist()}
+function resetDist(){C4.distV=null;C4.distRest=-1}
+function refreshDist(){const w=document.getElementById('w_c4_nmes'),d=document.getElementById('w_c4_dist');if(!w||!d)return;const on=C4.modo==='div';w.style.display=on?'':'none';d.style.display=on?'':'none';if(!on)return;const v=curDist(),r=restTot(),s=v.reduce((x,y)=>x+y,0);d.querySelectorAll('input').forEach((el,i)=>{if(document.activeElement!==el)el.value=v[i]});const st=d.querySelector('.dst');const dif=r-s;st.textContent='Distribuído: '+int(s)+' de '+int(r)+' economias'+(dif>0?' · faltam '+int(dif)+' (entram no último mês preenchido)':dif<0?' · '+int(-dif)+' a mais (o excedente é desconsiderado)':' · ok');st.style.color=dif===0?'':'var(--neg,#B42F2F)'}
 const CAMPOS=[
  {g:'Entrada das economias',open:1,f:[
   {k:'c4_pre',t:'pre',l:'Cenários prontos',h:'Clique para carregar um cenário. Depois você pode alterar os dois campos abaixo e criar o seu. O passo a passo completo está no topo da página.'},
   G4('eco26','Economias que entram em dezembro de 2026','De 0 até a meta do estudo (10.127 menos as inclusões já previstas no orçamento). A ligação entra inteira, na ordem de entrada. O que sobrar entra em 2027, no mês abaixo.',{t:'sl',min:0,maxf:slMax,step:1,u:'eco'}),
-  {k:'c4_mes',t:'s',num:1,l:'Mês de entrada do restante em 2027',h:'Mês de 2027 em que entram as economias que não entram em dez/26. Janeiro é o pior caso (12 meses de efeito em 2027).',o:MESN.map((m,i)=>[i+1,m]),get:()=>C4.mesImpl,set:v=>{C4.mesImpl=v}},
+  {k:'c4_mes',t:'s',num:1,l:'Mês de entrada do restante em 2027 (ou do primeiro lote)',h:'Mês de 2027 em que entram as economias que não entram em dez/26. Se dividir em vários meses, é o mês do primeiro lote. Janeiro é o pior caso (12 meses de efeito em 2027).',o:MESN.map((m,i)=>[i+1,m]),get:()=>C4.mesImpl,set:v=>{C4.mesImpl=v;resetDist()}},
+  {k:'c4_modo',t:'s',l:'Como o restante entra em 2027',h:'Tudo em um único mês, ou dividido em 2 a 12 meses a partir do mês escolhido acima.',o:[['um','Tudo em um único mês'],['div','Dividir em vários meses']],get:()=>C4.modo,set:v=>{C4.modo=v;resetDist()}},
+  {k:'c4_nmes',t:'s',num:1,l:'Dividir em quantos meses (2 a 12)',h:'Partes iguais a partir do mês escolhido (até dezembro). Depois você pode ajustar cada mês na tabela abaixo.',o:Array.from({length:11},(_,i)=>[i+2,(i+2)+' meses']),get:()=>C4.nMeses,set:v=>{C4.nMeses=v;resetDist()}},
+  {k:'c4_dist',t:'dist',l:'Economias do restante que entram em cada mês de 2027',h:'Edite quantas economias entram em cada mês. A soma deve fechar com o restante; o botão refaz a divisão em partes iguais.'},
   G4('efetiv','Selecionados que concluem o cadastro','100% = efetivação integral.',{min:0,max:100,step:5,u:'%',hip:1})]},
  {g:'Já previsto no orçamento de 2027',open:1,f:[
   G4('orcMes','Inclusões por mês já previstas no orçamento','Economias que entram por mês em 2027, já orçadas (100 por mês). Elas contam para a meta de 20.000, então o estudo acrescenta só o restante. O impacto delas aparece em separado.',{min:0,step:10,u:'eco/mês',set:v=>{C4.orcMes=v;slSync()}}),
@@ -552,11 +570,12 @@ function buildPanel(){
     const d=document.createElement('details');d.className='grp';d.open=!!g.open;
     d.innerHTML='<summary>'+g.g+'</summary><div class="fields"></div>';box.appendChild(d);const fs=d.querySelector('.fields');
     g.f.forEach(f=>{
-      const w=document.createElement('div');w.className='fld'+(f.hip?' hip':'');const id='f_'+f.k;
+      const w=document.createElement('div');w.className='fld'+(f.hip?' hip':'');const id='f_'+f.k;w.id='w_'+f.k;
       if(f.t==='c'){w.innerHTML='<label class="chk"><input type="checkbox" id="'+id+'"><span>'+f.l+'<small>'+f.h+'</small></span></label>';fs.appendChild(w);const el=w.querySelector('input');el.checked=!!f.get();el.oninput=()=>{f.set(el.checked);save();schedule()};return}
-      if(f.t==='pre'){w.innerHTML='<label>'+f.l+'</label><div class="pre" id="'+id+'" style="display:flex;flex-direction:column;gap:6px;margin:4px 0"></div><small>'+f.h+'</small>';fs.appendChild(w);const bx=w.querySelector('.pre');PRE.forEach(p=>{const b=document.createElement('button');b.type='button';b.style.cssText='text-align:left;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg);font:inherit;cursor:pointer';b.textContent='Cenário '+p[0]+' · '+p[1];b.onclick=()=>{C4.eco26=Math.min(p[2],Math.max(0,C.metaTotal-C.tsHoje));C4.mesImpl=p[3];save();buildPanel();schedule()};bx.appendChild(b)});return}
+      if(f.t==='pre'){w.innerHTML='<label>'+f.l+'</label><div class="pre" id="'+id+'" style="display:flex;flex-direction:column;gap:6px;margin:4px 0"></div><small>'+f.h+'</small>';fs.appendChild(w);const bx=w.querySelector('.pre');PRE.forEach(p=>{const b=document.createElement('button');b.type='button';b.style.cssText='text-align:left;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg);font:inherit;cursor:pointer';b.textContent='Cenário '+p[0]+' · '+p[1];b.onclick=()=>{C4.eco26=Math.min(p[2],Math.max(0,C.metaTotal-C.tsHoje));C4.mesImpl=p[3];C4.modo='um';resetDist();save();buildPanel();schedule()};bx.appendChild(b)});return}
       if(f.t==='sl'){w.innerHTML='<label for="'+id+'">'+f.l+'</label><div class="inp"><input type="number" id="'+id+'" min="0" step="1" inputmode="numeric"><span class="unit">'+f.u+'</span></div><input type="range" id="'+id+'_r" min="0" step="1" style="width:100%;margin-top:6px" aria-label="'+f.l+'"><div id="'+id+'_t" class="note" style="margin:4px 0 0"></div><small>'+f.h+'</small>';fs.appendChild(w);const el=w.querySelector('input[type=number]'),rg=w.querySelector('input[type=range]');slSync();el.oninput=()=>{const v=parseFloat(el.value);if(isNaN(v))return;f.set(Math.round(v));slSync();save();schedule()};rg.oninput=()=>{f.set(+rg.value);slSync();save();schedule()};return}
-      if(f.t==='s'){w.innerHTML='<label for="'+id+'">'+f.l+'</label><div class="inp"><select id="'+id+'">'+f.o.map(o=>'<option value="'+o[0]+'">'+o[1]+'</option>').join('')+'</select></div><small>'+f.h+'</small>';fs.appendChild(w);const el=w.querySelector('select');el.value=f.get();el.onchange=()=>{f.set(f.num?+el.value:el.value);save();slSync();schedule()};return}
+      if(f.t==='s'){w.innerHTML='<label for="'+id+'">'+f.l+'</label><div class="inp"><select id="'+id+'">'+f.o.map(o=>'<option value="'+o[0]+'">'+o[1]+'</option>').join('')+'</select></div><small>'+f.h+'</small>';fs.appendChild(w);const el=w.querySelector('select');el.value=f.get();el.onchange=()=>{f.set(f.num?+el.value:el.value);save();slSync();refreshDist();schedule()};return}
+      if(f.t==='dist'){w.innerHTML='<label>'+f.l+'</label><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0">'+MESES.map((m,i)=>'<label style="font-size:12px">'+m+'<input type="number" min="0" step="1" inputmode="numeric" data-i="'+i+'" style="width:100%"></label>').join('')+'</div><div class="note dst" style="margin:4px 0"></div><button type="button" class="eqb" style="margin:2px 0 6px">Dividir igualmente</button><small>'+f.h+'</small>';fs.appendChild(w);w.querySelectorAll('input').forEach(el=>{el.oninput=()=>{const cur=curDist().slice();cur[+el.dataset.i]=Math.max(0,Math.round(parseFloat(el.value)||0));C4.distV=cur;C4.distRest=restTot();save();refreshDist();schedule()}});w.querySelector('.eqb').onclick=()=>{resetDist();save();refreshDist();schedule()};return}
       if(f.t==='ord4'){w.innerHTML='<label>'+f.l+'</label><div class="ord" id="'+id+'"></div><small>'+f.h+'</small>';fs.appendChild(w);buildOrd4(f);return}
       w.innerHTML='<label for="'+id+'">'+f.l+'</label><div class="inp"><input type="number" id="'+id+'" min="'+(f.min??'')+'" max="'+(f.max??'')+'" step="'+f.step+'" inputmode="decimal"><span class="unit">'+f.u+'</span></div><small>'+f.h+'</small>';
       fs.appendChild(w);const el=w.querySelector('input');el.value=f.get();
@@ -574,11 +593,12 @@ function buildTabs(){const n=$('#tabs');n.innerHTML='';TABS.forEach(([k,l])=>{co
 function show(){document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.k===tab));document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id==='p-'+tab))}
 addEventListener('hashchange',()=>{const h=(location.hash||'').slice(1);if(TABS.some(t=>t[0]===h)){tab=h;show()}});
 // ---------- tabela mensal com destaque do mês de implantação
+const HL=(M,m)=>Array.isArray(M)?M.includes(m):m===M;
 function tabM(rows,M,v26){
-  const th='<th class="d26">dez/26</th>'+MESES.map((m,i)=>'<th'+(i+1===M?' class="hl"':'')+'>'+m+'/27</th>').join('');
+  const th='<th class="d26">dez/26</th>'+MESES.map((m,i)=>'<th'+(HL(M,i+1)?' class="hl"':'')+'>'+m+'/27</th>').join('');
   const F_={n:v=>int(v),eff:v=>(v>0.5?'+':v<-0.5?'−':'')+int(Math.abs(v)),pct:v=>fp(v)};
   const body=rows.map(([l,arr,f,tot,b])=>{const c=v=>f==='eff'?cls(v):'';const t=tot===undefined?(f==='n'?sum(arr):null):tot;const z=v26[l];
-    return '<tr'+(b?' class="tot"':'')+'><td>'+l+'</td><td class="d26 '+(z==null?'':c(z))+'">'+(z==null?'—':F_[f](z))+'</td>'+arr.map((v,i)=>'<td class="'+c(v)+(i+1===M?' hl':'')+'">'+F_[f](v)+'</td>').join('')+'<td class="'+(t==null?'':c(t))+'"><b>'+(t==null?'—':F_[f](t))+'</b></td></tr>'}).join('');
+    return '<tr'+(b?' class="tot"':'')+'><td>'+l+'</td><td class="d26 '+(z==null?'':c(z))+'">'+(z==null?'—':F_[f](z))+'</td>'+arr.map((v,i)=>'<td class="'+c(v)+(HL(M,i+1)?' hl':'')+'">'+F_[f](v)+'</td>').join('')+'<td class="'+(t==null?'':c(t))+'"><b>'+(t==null?'—':F_[f](t))+'</b></td></tr>'}).join('');
   return '<div class="tw"><table class="mt"><thead><tr><th>Indicador (R$, salvo indicação)</th>'+th+'<th>Total 2027</th></tr></thead><tbody>'+body+'</tbody></table></div>';
 }
 function kv(items){return '<div class="kvg">'+items.map(([k,v])=>'<div><span>'+k+'</span><b>'+v+'</b></div>').join('')+'</div>'}
@@ -586,10 +606,10 @@ function memE4(c,c4){
   const d=c.desconto/100,iC=(c4.inadIgual?c4.inadProj:c4.inadPos)/100,ex=2;
   return [0,c4.esgCol,c4.esgTrat].map(e=>{const un=c4.tarMin+e,nor=un*ex,ds=-nor*d,soc=nor+ds;return {agua:c4.tarMin,esg:e,un,nor,ds,soc,red:soc-nor,an:nor*(1-c4.inadProj/100),as:soc*(1-iC),ra:soc*(1-iC)-nor*(1-c4.inadProj/100)}})}
 function vigFor(){
-  return [['Entram em dezembro de 2026',int(Math.min(C4.eco26,slMax()))+' economias'],['Restante entra em',MESN[C4.mesImpl-1]+' de 2027'],['Inclusões já previstas no orçamento de 2027',int(Math.max(0,C4.orcMes||0)*Math.min(12,C4.orcMeses||0))+' ('+int(C4.orcMes||0)+' por mês, a partir de janeiro)'],['Desconto da tarifa social',C.desconto+'%'],['Água por economia em 2027 (já reajustada)',brl2(C4.tarMin)],['Reajuste em janeiro de 2027',(C4.reaj26||0).toLocaleString('pt-BR',{maximumFractionDigits:4})+'%'],['Água em dezembro de 2026 (sem reajuste)',brl2(C4.tarMin/(1+(C4.reaj26||0)/100))],['Esgoto coletado somado',brl2(C4.esgCol)],['Esgoto tratado somado',brl2(C4.esgTrat)],['Meta de novas economias do estudo',int(slMax())],['Método de inadimplência',C4.metodo==='individual'?'índice histórico da ligação':C4.inadProj+'% comum'],['Cadastros efetivados',C4.efetiv+'%'],['Critérios de perfil',C4.usarFiltros?'ligados':'desligados'],['Cortadas para completar a meta',C4.completar?'só como número':'não']];
+  return [['Entram em dezembro de 2026',int(Math.min(C4.eco26,slMax()))+' economias'],['Restante entra em',(OO4&&OO4.sched&&OO4.sched.filter(v=>v>0).length>1)?descSch(OO4.sched):MESN[C4.mesImpl-1]+' de 2027'],['Inclusões já previstas no orçamento de 2027',int(Math.max(0,C4.orcMes||0)*Math.min(12,C4.orcMeses||0))+' ('+int(C4.orcMes||0)+' por mês, a partir de janeiro)'],['Desconto da tarifa social',C.desconto+'%'],['Água por economia em 2027 (já reajustada)',brl2(C4.tarMin)],['Reajuste em janeiro de 2027',(C4.reaj26||0).toLocaleString('pt-BR',{maximumFractionDigits:4})+'%'],['Água em dezembro de 2026 (sem reajuste)',brl2(C4.tarMin/(1+(C4.reaj26||0)/100))],['Esgoto coletado somado',brl2(C4.esgCol)],['Esgoto tratado somado',brl2(C4.esgTrat)],['Meta de novas economias do estudo',int(slMax())],['Método de inadimplência',C4.metodo==='individual'?'índice histórico da ligação':C4.inadProj+'% comum'],['Cadastros efetivados',C4.efetiv+'%'],['Critérios de perfil',C4.usarFiltros?'ligados':'desligados'],['Cortadas para completar a meta',C4.completar?'só como número':'não']];
 }
 function comoUsar(){
-  const st=[['Escolha um cenário pronto','No painel à esquerda, em <b>Entrada das economias</b>, clique em um dos botões <b>Cenário 1 a 4</b>. Os resultados abaixo mudam na hora.'],['Ou crie o seu cenário','Digite em <b>Economias que entram em dezembro de 2026</b> um valor de 0 até a meta do estudo (ou arraste o controle). A meta do estudo é 10.127 menos as inclusões que já estão no orçamento de 2027 (100 por mês, 1.200 no ano). Depois escolha em <b>Mês de entrada do restante em 2027</b> o mês em que entram as demais economias (a meta do estudo menos o que entrou em dez/26).'],['Leia o resultado','Os cartões abaixo mostram o impacto na arrecadação e no faturamento em <b>dez/26</b>, em <b>2027</b> e o <b>acumulado de dez/26 a dez/27</b>. A tabela mês a mês mostra cada competência.'],['Confira as premissas','As premissas já estão ajustadas: desconto de 50%, tarifa atual em dezembro de 2026 (sem reajuste) e tarifa com reajuste de 9,2049% a partir de janeiro de 2027. Altere só se precisar testar outro valor.'],['Volte ao início','O botão <b>Restaurar padrão</b> (acima das premissas) volta ao cenário 1.']];
+  const st=[['Escolha um cenário pronto','No painel à esquerda, em <b>Entrada das economias</b>, clique em um dos botões <b>Cenário 1 a 4</b>. Os resultados abaixo mudam na hora.'],['Ou crie o seu cenário','Digite em <b>Economias que entram em dezembro de 2026</b> um valor de 0 até a meta do estudo (ou arraste o controle). A meta do estudo é 10.127 menos as inclusões que já estão no orçamento de 2027 (100 por mês, 1.200 no ano). Depois escolha em <b>Mês de entrada do restante em 2027</b> o mês em que entram as demais economias (a meta do estudo menos o que entrou em dez/26). Se não quiser colocar tudo em um único mês, troque <b>Como o restante entra em 2027</b> para <b>Dividir em vários meses</b>, escolha de 2 a 12 meses (partes iguais a partir do mês escolhido) e, se quiser, ajuste quanto entra em cada mês na tabela de meses; a soma precisa fechar com o restante.'],['Leia o resultado','Os cartões abaixo mostram o impacto na arrecadação e no faturamento em <b>dez/26</b>, em <b>2027</b> e o <b>acumulado de dez/26 a dez/27</b>. A tabela mês a mês mostra cada competência.'],['Confira as premissas','As premissas já estão ajustadas: desconto de 50%, tarifa atual em dezembro de 2026 (sem reajuste) e tarifa com reajuste de 9,2049% a partir de janeiro de 2027. Altere só se precisar testar outro valor.'],['Volte ao início','O botão <b>Restaurar padrão</b> (acima das premissas) volta ao cenário 1.']];
   return '<details class="card" open><summary style="cursor:pointer;font-weight:700;font-size:15px">Como usar este simulador</summary><ol style="margin:10px 0 0;padding-left:20px;max-width:100ch;line-height:1.5">'+st.map(x=>'<li style="margin-bottom:6px"><b>'+x[0]+'.</b> '+x[1]+'</li>').join('')+'</ol><p class="note" style="margin:8px 0 0">Exemplo de cenário novo: digite 6.500 em dez/26 e escolha fevereiro. As inclusões já previstas no orçamento aparecem em separado no bloco D e no total. Impacto negativo significa redução de faturamento ou de arrecadação.</p></details>';
 }
 function premCard(){
@@ -598,9 +618,10 @@ function premCard(){
 }
 // ---------- Estudo 4
 function panelE4(O){
-  const u=O.uni,A=O.A,M=O.M,mon=O.mon,tot=O.tot,an=O.an,sel=O.sel;
+  const u=O.uni,A=O.A,mon=O.mon,tot=O.tot,an=O.an,sel=O.sel;
+  const entM=(O.sched||[]).map((v,i)=>v>0?i+1:0).filter(Boolean),M=entM.length?entM[0]:O.M,multi=entM.length>1;
   const comCort=A.ligCort>0;
-  const entradaTxt=O.e26>=u.need-0.5?'Todas as '+int(A.ecoTS)+' novas economias são habilitadas já em dezembro de 2026.':(O.e26<=0.5?'Nenhuma economia entra em dezembro de 2026; todas as '+int(A.ecoTS)+' entram em '+MESN[M-1]+' de 2027'+(M===1?' (o pior caso de 2027: 12 meses de efeito)':'')+'.':int(A.ecoa)+' economias são habilitadas em dezembro de 2026 e as outras '+int(A.ecob)+' entram em '+MESN[M-1]+' de 2027.');
+  const entradaTxt=O.e26>=u.need-0.5?'Todas as '+int(A.ecoTS)+' novas economias são habilitadas já em dezembro de 2026.':(O.e26<=0.5?'Nenhuma economia entra em dezembro de 2026; todas as '+int(A.ecoTS)+' entram '+(multi?'divididas em '+entM.length+' meses: '+descSch(O.sched):'em '+MESN[M-1]+' de 2027'+(M===1?' (o pior caso de 2027: 12 meses de efeito)':''))+'.':int(A.ecoa)+' economias são habilitadas em dezembro de 2026 e as outras '+int(A.ecob)+' entram '+(multi?'divididas em '+entM.length+' meses: '+descSch(O.sched)+'.':'em '+MESN[M-1]+' de 2027.'));
   const read='<div class="read '+(u.falta>0?'warn':'good')+'"><p><b>'+(u.falta>0?'Faltam '+int(u.falta)+' economias para a meta de '+int(C.metaTotal)+'.':'A meta de '+int(C.metaTotal)+' economias é atingida.')+'</b> As ativas somam '+int(A.ecoAt)+' economias ('+int(u.e2.lig)+' ligações da lista de prioridade e '+int(u.comp.lig)+' do restante das ativas)'+(comCort?' e ficam '+int(Math.max(0,u.need-A.ecoAt))+' abaixo da meta. As cortadas necessárias, '+int(A.ligCort)+' ligações ('+int(A.ecoCort)+' economias), entram só como número: não são religadas, não faturam, não recebem desconto e não arrecadam':'')+'. Somadas às '+int(C.tsHoje)+' de hoje'+(O.orcTot?' e às '+int(O.orcTot)+' inclusões já previstas no orçamento de 2027':'')+', a base vai a <b>'+int(u.baseFinal)+' economias ('+fp(u.ating,1)+' da meta)</b>.</p>'+
    '<p>'+entradaTxt+' Em <b>dezembro de 2026</b> o efeito é de <b class="neg">'+brl(-O.d26.impA)+'</b> na arrecadação; em <b>2027</b> a arrecadação cai <b class="neg">'+brl(-tot.impA)+'</b> e o faturamento <b class="neg">'+brl(-tot.impF)+'</b>, <b>'+brl(-O.tot2.impA)+'</b> de arrecadação somando 2026 e 2027. Com todas as economias em vigor por 12 meses, a perda recorrente de arrecadação é de <b class="neg">'+brl(-an.redA)+' por ano</b>: o desconto vale só para as '+int(A.ecoAt)+' economias de ativas, e como o estudo não recupera cortadas nenhum ganho compensa a redução tarifária.</p>'+
    '<p class="note" style="margin:0">'+(C4.usarFiltros?'Hipótese: os clientes selecionados permanecem dentro do limite de '+C.limite+' m³ por economia depois da implantação.':'Os critérios de perfil estão desligados: o desconto vale para toda a conta, inclusive de '+int(u.acimaLim)+' economias selecionadas com consumo médio acima de '+C.limite+' m³.')+'</p></div>';
@@ -622,7 +643,7 @@ function panelE4(O){
   const rowsM=[['Ligações selecionadas',mon.lig,'n',null],['Economias selecionadas',mon.eco,'n',null],['Novas economias cadastradas',mon.novas,'n'],['Economias cadastradas acumuladas',mon.acum,'n',mon.acum[11]],['Base total de tarifa social',mon.base,'n',mon.base[11]],['Faturamento sem implantação',mon.fatSem,'n',tot.fatSem],['Faturamento com implantação',mon.fatCom,'n',tot.fatCom],['Redução mensal de faturamento',mon.redF,'eff',tot.impF,1],['Redução acumulada de faturamento',mon.redFA,'eff',mon.redFA[11]],['Arrecadação sem implantação',mon.arrSem,'n',tot.arrSem],['Arrecadação com implantação',mon.arrCom,'n',tot.arrCom],['Impacto mensal na arrecadação',mon.impA,'eff',tot.impA,1],['Impacto acumulado na arrecadação',mon.impAA,'eff',mon.impAA[11]],['Inadimplência sem implantação',mon.inadS,'pct',tot.inadS],['Inadimplência com implantação',mon.inadC,'pct',tot.inadC],['Saldo em aberto projetado, sem implantação (acumulado)',mon.saldoS,'n',mon.saldoS[11]],['Saldo em aberto projetado, com implantação (acumulado)',mon.saldoC,'n',mon.saldoC[11]]];
   const ch=(t,o)=>chartCombo(Object.assign({title:t,h:260,ml:78,fmtL:v=>int(v)},o));
   const mk=M-1;
-  const proj='<div class="card v2"><div class="vb v2b">C · Projeção de dezembro de 2026 e mensal de 2027</div><p class="sub">Dezembro de 2026 mostra o efeito das economias habilitadas já em dez/26; elas seguem com desconto em todos os meses de 2027. As demais entram em '+MESES[M-1]+' de 2027 (mês destacado). Valores por competência, sem sazonalidade. O saldo em aberto é o que foi faturado em 2027 e não arrecadado, sem recuperação posterior.</p>'+tabM(rowsM,M,v26)+
+  const proj='<div class="card v2"><div class="vb v2b">C · Projeção de dezembro de 2026 e mensal de 2027</div><p class="sub">Dezembro de 2026 mostra o efeito das economias habilitadas já em dez/26; elas seguem com desconto em todos os meses de 2027. As demais entram '+(multi?'divididas em '+entM.length+' meses: '+descSch(O.sched)+' (meses destacados)':'em '+MESES[M-1]+' de 2027 (mês destacado)')+'. Valores por competência, sem sazonalidade. O saldo em aberto é o que foi faturado em 2027 e não arrecadado, sem recuperação posterior.</p>'+tabM(rowsM,multi?entM:M,v26)+
    '<div class="row2" style="margin-top:16px"><div>'+ch('1 · Evolução da tarifa social: base total de economias',{lines:[{name:'Base total',color:'var(--g1)',data:mon.base}],mark:mk,markLabel:'implantação',fmtL:v=>int(v),ml:60,note:'Base atual de '+int(C.tsHoje)+' economias até a implantação; meta institucional de '+int(C.metaTotal)+'.'})+'</div><div>'+ch('2 · Faturamento mensal (R$)',{lines:[{name:'Sem implantação',color:'var(--g5)',data:mon.fatSem},{name:'Com implantação',color:'var(--bad)',data:mon.fatCom}],mark:mk})+'</div></div>'+
    '<div class="row2"><div>'+ch('3 · Arrecadação mensal (R$)',{lines:[{name:'Sem implantação',color:'var(--g5)',data:mon.arrSem},{name:'Com implantação',color:'var(--bad)',data:mon.arrCom}],mark:mk})+'</div><div>'+ch('4 · Impacto financeiro acumulado (R$)',{lines:[{name:'Redução acumulada de faturamento',color:'var(--g1)',data:mon.redFA},{name:'Impacto acumulado na arrecadação',color:'var(--bad)',data:mon.impAA}],mark:mk})+'</div></div></div>';
   const G=O.geral,OR=O.orc;
@@ -666,7 +687,7 @@ function wireLig4(){
 function panelVal(){
   const O=OO4;if(!O)return '';
   const ck=(l,ok,ex)=>'<tr><td>'+l+(ex?'<small>'+ex+'</small>':'')+'</td><td><span class="pill '+(ok?'ok':'no')+'">'+(ok?'OK':'ERRO')+'</span></td></tr>';
-  const sel=O.sel,mon=O.mon,M=O.M;
+  const sel=O.sel,mon=O.mon,M=((O.sched||[]).findIndex(v=>v>0)+1)||O.M;
   const man=sel.some(u=>u.man==='IN');
   const sF=sel.reduce((a,u)=>a+u.imp27F,0),sA=sel.reduce((a,u)=>a+u.imp27A,0);
   return '<div class="card"><h3>Conferências do estudo</h3><div class="tw"><table><tbody>'+
@@ -694,6 +715,7 @@ function panelVal(){
 function render(){
   if(!RAW)return;
   const CX={...C,aguaEco:C4.tarMin,esgColV:C4.esgCol,esgTratV:C4.esgTrat};const O3=run(R,CX,{});
+  C4.dist=curDist();refreshDist();
   const O4=run4(R,C,C4,MAN4,O3);OO4=O4;
   $('#p-e4').innerHTML=panelE4(O4);
   
