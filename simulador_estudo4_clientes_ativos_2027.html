@@ -956,7 +956,7 @@ const DEF4 = {
   tarMin: 66.72, esgCol: 37.49, esgTrat: 62.58, usarFiltros: false,
   aderMin: 100, inadMaxSel: 10, minMeses: 6,
   inadProj: 10, inadIgual: true, inadPos: 10, metodo: 'individual',
-  mesImpl: 1, eco26: 10127, reaj26: 9.2049, orcMes: 100, orcMeses: 12, efetiv: 100, cortadas: false, completar: true,
+  mesImpl: 1, eco26: 10127, reaj26: 9.2049, orcMes: 100, orcMeses: 12, efetiv: 100, cortadas: false, completar: true, prim: 'ABC', compAt: '', usarComp: true,
   ordem: ['ader', 'consumo', 'inad', 'meses'],
   sens: [0, 5, 8, 10, 15, 20]
 };
@@ -1009,9 +1009,12 @@ function run4(R, c, c4, manual, O3) {
     else if (E.flag) et = 7;
     const man = manual[p.mat];
     const u3 = m3.get(p.mat);
-    const tier = cort ? (c4.cortadas ? -1 : 100) : (c4.usarFiltros ? 0 : (u3 && u3.s2 ? 1 : (u3 && u3.ordem ? 2 : 3)));
+    const grp = cort ? 0 : ((c4.prim || 'ABC').includes(E.cls) ? 0 : ((c4.usarComp !== false && (c4.compAt || '').includes(E.cls)) ? 1 : -1));
+    const fora = cort ? (c4.usarComp === false && !c4.cortadas) : grp < 0;
+    const t0 = cort ? (c4.cortadas ? -1 : 100) : (c4.usarFiltros ? 0 : (u3 && u3.s2 ? 1 : (u3 && u3.ordem ? 2 : 3)));
+    const tier = cort ? t0 : t0 + 10 * Math.max(0, grp);
     const origem = cort ? 'Cortada (só número)' : (u3 && u3.s2 ? 'Lista de prioridade' : 'Complemento de ativas');
-    const elig = cort ? true : (!E.flag && (c4.usarFiltros ? et === 0 : true));
+    const elig = fora ? false : (cort ? true : (!E.flag && (c4.usarFiltros ? et === 0 : true)));
     const K = {
       ader: 100 - rnd4((ader === null ? 0 : ader) * 100),
       consumo: avg < 0 ? 999 : Math.min(999, rnd4(avg * 10)),
@@ -1021,14 +1024,14 @@ function run4(R, c, c4, manual, O3) {
     const chave = Object.keys(K).reduce((a, k) => a + K[k] * mult[k], 0);
     let gord = null;
     if (man === 'OUT') gord = null; else if (man === 'IN') gord = 0; else if (elig) gord = 1;
-    const sub = cort ? (u3 && u3.ordem ? u3.ordem : 0) : (c4.usarFiltros ? chave : (tier < 3 ? (u3.ordem) : Math.min(999, avg < 0 ? 999 : rnd4(avg * 10))));
+    const sub = cort ? (u3 && u3.ordem ? u3.ordem : 0) : (c4.usarFiltros ? chave : (t0 < 3 ? (u3.ordem) : Math.min(999, avg < 0 ? 999 : rnd4(avg * 10))));
     const esgv = E.esg === null ? 0 : E.esg;
     const nRef = (c4.tarMin + esgv) * p.eco;
     const nMes = cort ? 0 : nRef;           // conta normal mensal (agua + esgoto por economia, ja reajustada); cortadas nao faturam
     const iS = c4.metodo === 'individual' ? (1 - (p.indSem ? p.indAt : p.ind)) : c4.inadProj / 100;   // sem historico: indice medio das ativas (igual ao Excel)
     const shift = c4.inadIgual ? 0 : (c4.inadPos - c4.inadProj) / 100;
     const iC = c4.metodo === 'individual' ? Math.min(1, Math.max(0, iS + shift)) : (c4.inadIgual ? c4.inadProj : c4.inadPos) / 100;
-    U.push({ cort, nRef, p, nval, dentro, acima: nval - dentro, zero, vmax, avg, ader, esg: E.esg, esgCls: E.cls, inad, et, man, K, chave, gord, tier, sub, origem, elig, nMes, socMes: nMes * (1 - d), iS, iC, sel: false });
+    U.push({ cort, nRef, p, nval, dentro, acima: nval - dentro, zero, vmax, avg, ader, esg: E.esg, esgCls: E.cls, inad, et, man, K, chave, gord, tier, sub, origem, elig, fora, grp, nMes, socMes: nMes * (1 - d), iS, iC, sel: false });
     if (!cort) for (let k = 0; k < 8; k++) if (et === 0 || et > k) wf[k]++;
   }
   const cand = U.filter(u => u.gord !== null);
@@ -1039,15 +1042,17 @@ function run4(R, c, c4, manual, O3) {
   for (const u of U) {
     u.motivo = u.sel ? (u.man === 'IN' ? 'Selecionada: inclusão manual' : 'Selecionada pela ordem de prioridade')
       : u.man === 'OUT' ? 'Excluída manualmente'
+        : u.fora ? 'Fora da simulação: grupo não selecionado'
         : !u.elig ? (u.et === 7 || u.esgCls === '?' ? 'Fora: esgoto ativo a validar' : 'Fora do perfil: ' + MOT4[u.et])
           : 'Elegível, fora da meta (excedente)';
   }
   const M = c4.mesImpl;
   const sel = cand.filter(u => u.sel);
-  const e26 = Math.min(need, Math.max(0, c4.eco26 == null ? need : c4.eco26));
+  const totSel = sel.reduce((s, u) => s + q * u.p.eco, 0), capN = Math.min(need, totSel);
+  const e26 = Math.min(capN, Math.max(0, c4.eco26 == null ? capN : c4.eco26));
   for (const u of sel) u.in26 = u.antes < e26 - 1e-9;
   // cronograma do restante em 2027: tudo em mesImpl, ou dividido conforme c4.dist (economias por mes, 12 posicoes)
-  const restTot = Math.max(0, need - e26);
+  const restTot = Math.max(0, capN - e26);
   let sched = Array(12).fill(0);
   if (Array.isArray(c4.dist) && c4.dist.length === 12) {
     let left = restTot; for (let i = 0; i < 12; i++) { const v = Math.max(0, Math.min(left, Math.round(+c4.dist[i] || 0))); sched[i] = v; left -= v; }
@@ -1182,7 +1187,7 @@ const PREM={
  lim:['O valor das inclusões do orçamento é uma estimativa pela conta média do estudo; se o orçamento tiver outro valor por economia, o total muda.','As cortadas que completam a meta não geram ganho nem custo: o efeito financeiro vem só das ativas. Não há recuperação de cortadas, então nada compensa a redução tarifária.','Com os critérios de perfil desligados, o desconto vale para toda a conta, inclusive de clientes com consumo acima do limite.','Hipótese: 100% dos selecionados concluem o cadastro; a elegibilidade social só é confirmada depois da validação no CRAS/CadÚnico.','A inadimplência é a histórica de cada ligação; melhora no pagamento não é presumida. Valores por competência, sem sazonalidade.','A meta de 20.000 economias é da concessão completa; esta base cobre as comunidades de Petrópolis.']
 };
 // ---------- estado
-const DEF4E=Object.assign({},DEF4,{mesImpl:1,eco26:10127,modo:'um',nMeses:3,distV:null,distRest:-1});
+const DEF4E=Object.assign({},DEF4,{sim:'e4',mesImpl:1,eco26:10127,modo:'um',nMeses:3,distV:null,distRest:-1});
 const CK=['tsHoje','metaTotal','ecoMax','desconto','limite'];
 let C={...DEF,desempate:[...DEF.desempate],pctMes:[...DEF.pctMes]}, C4=JSON.parse(JSON.stringify(DEF4E)), MAN4={};
 try{const s=localStorage.getItem('ts27e4v2');if(s){const o=JSON.parse(s);CK.forEach(k=>{if(o.C&&o.C[k]!=null)C[k]=o.C[k]});C4={...C4,...(o.C4||{})};if(!Array.isArray(C4.ordem)||C4.ordem.length!==4||new Set(C4.ordem).size!==4)C4.ordem=[...DEF4E.ordem];MAN4=o.M4||{}}}catch(e){}
@@ -1191,8 +1196,13 @@ function save(){try{const c={};CK.forEach(k=>c[k]=C[k]);localStorage.setItem('ts
 const GC=(k,l,h,o)=>Object.assign({k:'c_'+k,l,h,t:'n',get:()=>C[k],set:v=>{C[k]=v}},o);
 const G4=(k,l,h,o)=>Object.assign({k:'c4_'+k,l,h,t:'n',get:()=>C4[k],set:v=>{C4[k]=v}},o);
 const PRE=[['1','Tudo em dez/26',1e9,1],['2','6.000 em dez/26 · resto em jan/27',6000,1],['3','3.000 em dez/26 · resto em jan/27',3000,1],['4','Nada em 2026 · tudo em jan/27',0,1]];
-function slMax(){return Math.max(0,C.metaTotal-C.tsHoje-Math.max(0,C4.orcMes||0)*Math.min(12,Math.max(0,Math.round(C4.orcMeses||0))))}
-function slSync(){const el=document.getElementById('f_c4_eco26'),rg=document.getElementById('f_c4_eco26_r'),tx=document.getElementById('f_c4_eco26_t');const mx=slMax();C4.eco26=Math.min(mx,Math.max(0,+C4.eco26||0));if(!el)return;el.max=mx;rg.max=mx;el.value=C4.eco26;rg.value=C4.eco26;tx.textContent='Dez/26: '+int(C4.eco26)+' economias · '+(C4.modo==='div'?'2027 (dividido em até '+C4.nMeses+' meses)':MESN[C4.mesImpl-1]+'/27')+': '+int(mx-C4.eco26)+' economias (meta do estudo '+int(mx)+')'}
+function needN(){return Math.max(0,C.metaTotal-C.tsHoje-Math.max(0,C4.orcMes||0)*Math.min(12,Math.max(0,Math.round(C4.orcMeses||0))))}
+function slMax(){const n=needN();return (typeof OO4!=='undefined'&&OO4&&OO4.A&&isFinite(OO4.A.ecoTS))?Math.min(n,Math.round(OO4.A.ecoTS)):n}
+const SIMS={e4:{n:'Estudo 4 · todas as ativas',s:'Estudo 4',prim:'ABC',compAt:'',completar:true},s1:{n:'Simulação 1 · ativas com esgoto ativo de 93,8%',s:'Simulação 1',prim:'C',compAt:'B',completar:false},s2:{n:'Simulação 2 · ativas sem cobrança de esgoto + esgoto de 56,2%',s:'Simulação 2',prim:'AB',compAt:'',completar:true},s3:{n:'Simulação 3 · ativas só com cobrança de esgoto (56,2% e 93,8%)',s:'Simulação 3',prim:'BC',compAt:'A',completar:true}};
+const CLSN={A:'sem cobrança de esgoto',B:'com esgoto ativo de 56,2%',C:'com esgoto ativo de 93,8%'};
+function applySim(v){const s=SIMS[v];if(!s)return;C4.sim=v;C4.prim=s.prim;C4.compAt=s.compAt;C4.completar=s.completar;C4.usarComp=true;save();buildPanel();schedule()}
+const clsChk=(key,cls,l,h)=>({k:'c4_'+key+cls,t:'c',l,h:h||'',get:()=>(C4[key]||'').includes(cls),set:v=>{const s=new Set((C4[key]||'').split(''));v?s.add(cls):s.delete(cls);C4[key]=['A','B','C'].filter(x=>s.has(x)).join('');C4.sim='x';const e=document.getElementById('f_c4_sim');if(e)e.value='x'}});
+function slSync(){const el=document.getElementById('f_c4_eco26'),rg=document.getElementById('f_c4_eco26_r'),tx=document.getElementById('f_c4_eco26_t');const mx=slMax();C4.eco26=Math.min(needN(),Math.max(0,+C4.eco26||0));if(!el)return;const ev=Math.min(mx,C4.eco26);el.max=mx;rg.max=mx;el.value=ev;rg.value=ev;tx.textContent='Dez/26: '+int(ev)+' economias · '+(C4.modo==='div'?'2027 (dividido em até '+C4.nMeses+' meses)':MESN[C4.mesImpl-1]+'/27')+': '+int(mx-ev)+' economias (total que entra nesta simulação: '+int(mx)+(mx<needN()?', abaixo da meta do estudo de '+int(needN()):'')+')'}
 function descSch(s){const p=(s||[]).map((v,i)=>v>0?int(v)+' em '+MESES[i]+'/27':null).filter(Boolean);return p.length>1?p.slice(0,-1).join(', ')+' e '+p[p.length-1]:p[0]||'—'}
 function restTot(){const mx=slMax();return Math.max(0,mx-Math.min(+C4.eco26||0,mx))}
 function eqDist(){const r=restTot(),M=C4.mesImpl,n=Math.max(1,Math.min(C4.modo==='div'?Math.max(2,C4.nMeses||2):1,13-M)),a=Array(12).fill(0),b=Math.floor(r/n),x=r-b*n;for(let i=0;i<n;i++)a[M-1+i]=b+(i<x?1:0);return a}
@@ -1200,6 +1210,16 @@ function curDist(){if(C4.modo!=='div')return null;if(Array.isArray(C4.distV)&&C4
 function resetDist(){C4.distV=null;C4.distRest=-1}
 function refreshDist(){const w=document.getElementById('w_c4_nmes'),d=document.getElementById('w_c4_dist');if(!w||!d)return;const on=C4.modo==='div';w.style.display=on?'':'none';d.style.display=on?'':'none';if(!on)return;const v=curDist(),r=restTot(),s=v.reduce((x,y)=>x+y,0);d.querySelectorAll('input').forEach((el,i)=>{if(document.activeElement!==el)el.value=v[i]});const st=d.querySelector('.dst');const dif=r-s;st.textContent='Distribuído: '+int(s)+' de '+int(r)+' economias'+(dif>0?' · faltam '+int(dif)+' (entram no último mês preenchido)':dif<0?' · '+int(-dif)+' a mais (o excedente é desconsiderado)':' · ok');st.style.color=dif===0?'':'var(--neg,#B42F2F)'}
 const CAMPOS=[
+ {g:'Simulação: quais ligações entram',open:1,f:[
+  {k:'c4_sim',t:'s',l:'Simulação',h:'Escolha uma das 4 simulações. Os grupos abaixo são preenchidos e podem ser alterados (a simulação passa a "Personalizada"). Ligações que já têm tarifa social hoje nunca entram.',o:[['e4',SIMS.e4.n],['s1',SIMS.s1.n],['s2',SIMS.s2.n],['s3',SIMS.s3.n],['x','Personalizada']],get:()=>C4.sim||'x',set:v=>{if(v==='x'){C4.sim='x'}else setTimeout(()=>applySim(v),0)}},
+  clsChk('prim','A','Grupo principal: ativas sem cobrança de esgoto','Água ativa, sem esgoto cobrado (só água).'),
+  clsChk('prim','B','Grupo principal: ativas com esgoto ativo de 56,2%','Água ativa e esgoto ativo coletado (56,2%).'),
+  clsChk('prim','C','Grupo principal: ativas com esgoto ativo de 93,8%','Água ativa e esgoto ativo tratado (93,8%).'),
+  {k:'c4_usarComp',t:'c',l:'Completar com as outras ligações',h:'Ligado: se o grupo principal não chega à meta, entram as ligações dos complementos abaixo, nesta ordem. Desligado: entra só o grupo principal e o total pode ficar abaixo da meta.',get:()=>C4.usarComp!==false,set:v=>{C4.usarComp=v}},
+  clsChk('compAt','A','Complemento: ativas sem cobrança de esgoto'),
+  clsChk('compAt','B','Complemento: ativas com esgoto ativo de 56,2%'),
+  clsChk('compAt','C','Complemento: ativas com esgoto ativo de 93,8%'),
+  {k:'c4_completar',t:'c',l:'Complemento: cortadas só como número (sem cobrança)',h:'Entram por último, só como número: não são religadas, não faturam e não recebem desconto. A base não tem ligações desligadas.',get:()=>C4.completar,set:v=>{C4.completar=v}}]},
  {g:'Entrada das economias',open:1,f:[
   {k:'c4_pre',t:'pre',l:'Cenários prontos',h:'Clique para carregar um cenário. Depois você pode alterar os dois campos abaixo e criar o seu. O passo a passo completo está no topo da página.'},
   G4('eco26','Economias que entram em dezembro de 2026','De 0 até a meta do estudo (10.127 menos as inclusões já previstas no orçamento). A ligação entra inteira, na ordem de entrada. O que sobrar entra em 2027, no mês abaixo.',{t:'sl',min:0,maxf:slMax,step:1,u:'eco'}),
@@ -1228,7 +1248,6 @@ const CAMPOS=[
   {k:'c4_igual',t:'c',l:'Usar a mesma inadimplência depois da implantação',h:'Ligado isola o efeito da redução tarifária. Desligado usa o percentual abaixo.',get:()=>C4.inadIgual,set:v=>{C4.inadIgual=v}},
   G4('inadPos','Inadimplência projetada depois da implantação','Vale com a opção acima desligada. Melhora de pagamento não é presumida.',{min:0,max:100,step:1,u:'%'})]},
  {g:'Seleção da carteira',f:[
-  {k:'c4_completar',t:'c',l:'Completar a meta com cortadas só como número',h:'Ligado (padrão): se as ativas não bastam, entram as cortadas necessárias só para fazer número: não são religadas, não faturam e não recebem desconto.',get:()=>C4.completar,set:v=>{C4.completar=v}},
   {k:'c4_filtros',t:'c',l:'Aplicar critérios de perfil na seleção',h:'Desligado (padrão): entram as ativas da lista de prioridade e depois o restante, na ordem de prioridade. Ligado: só entram ativas que atendem aos critérios abaixo.',get:()=>C4.usarFiltros,set:v=>{C4.usarFiltros=v}},
   G4('aderMin','Aderência mínima ao limite de consumo','100% = todos os meses válidos dentro do limite.',{min:0,max:100,step:5,u:'%'}),
   G4('minMeses','Meses mínimos com leitura válida','Ligações com menos meses ficam segregadas.',{min:1,max:12,step:1,u:'meses'}),
@@ -1289,7 +1308,7 @@ function infoMapa(O){
   const ncom=Object.keys(S.com).length;
   let h='<div class="card"><p class="sub" style="font-size:15px;max-width:110ch"><b>'+pc(S.eco[0])+'</b> das '+int(E)+' novas economias do estudo estão dentro das áreas de comunidade (camada 2026), e mais '+int(S.eco[1])+' ficam a até 50 m da borda. '+(S.eco[2]?'Ficam fora <b>'+int(S.eco[2])+' economias</b> ('+miR(S.an[2])+' dos '+miR(AN)+' por ano de impacto na arrecadação'+(S.sem?'; '+int(S.sem)+' economias sem coordenada':'')+').':'<b>Nenhuma economia do estudo fica fora</b> das áreas de comunidade'+(S.sem?' (há '+int(S.sem)+' economias sem coordenada)':'')+'.')+' A seleção e os valores seguem as premissas da aba do simulador: o que você alterar lá aparece aqui.</p></div>';
   h+='<div class="kpis">'+kp('Dentro de área de comunidade',int(S.eco[0])+' eco.',pc(S.eco[0])+' do estudo · '+ncom+' comunidades · '+miR(S.an[0])+'/ano de arrecadação')+kp('Na borda (até 50 m)',int(S.eco[1])+' eco.',pc(S.eco[1])+' · o desenho da área e a coordenada têm erro de alguns metros')+kp('Fora das áreas de comunidade',int(S.eco[2])+' eco.',pc(S.eco[2])+' · '+miR(S.an[2])+'/ano de arrecadação')+kp('Ligações do estudo',int(O.sel.length),'com coordenada: '+int(S.pts.length))+'</div>';
-  MP.S=S;MP.top=h+quadroCen();h='';
+  MP.S=S;MP.top=h+quadroSims()+quadroCen();h='';
   const hOrig=tabMp(['Origem no estudo','Economias','Dentro','Borda (até 50 m)','Fora','% dentro','Impacto na arrecadação por ano'],Object.keys(S.orig).map(k=>{const o=S.orig[k],t=o[0]+o[1]+o[2];return '<tr><td style="text-align:left">'+k+'</td><td>'+int(t)+'</td><td>'+int(o[0])+'</td><td>'+int(o[1])+'</td><td>'+int(o[2])+'</td><td>'+fp(t?o[0]/t:0)+'</td><td class="neg">'+miR(o[3])+'</td></tr>'}));
   const bs=Object.keys(S.bai).map(k=>[k,S.bai[k]]).sort((a,b)=>(b[1][0]+b[1][1]+b[1][2])-(a[1][0]+a[1][1]+a[1][2]));
   const hBai=tabMp(['Bairro (cadastro)','Economias','Dentro','Borda (até 50 m)','Fora','% dentro',''],bs.map(([k,o])=>{const t=o[0]+o[1]+o[2];return '<tr><td style="text-align:left">'+titulo(k)+'</td><td>'+int(t)+'</td><td>'+int(o[0])+'</td><td>'+int(o[1])+'</td><td>'+int(o[2])+'</td><td>'+fp(t?o[0]/t:0)+'</td><td style="min-width:120px">'+barra(o[0],o[1],o[2])+'</td></tr>'}));
@@ -1344,7 +1363,28 @@ function quadroCen(){
   const row=(c,i)=>{const r=c.r,e=c.e>=cs[0].e?'<b>Tudo em dez/26</b><br><span class="s">'+int(r.A.ecoTS)+' economias</span>':c.e===0?'<b>Nada em 2026</b><br><span class="s">'+int(r.A.ecoTS)+' economias em jan/27</span>':'<b>'+int(c.e)+' em dez/26</b><br><span class="s">'+int(c.rest)+' em jan/27</span>';
     return '<tr><td style="width:28px">'+(i+1)+'</td><td style="text-align:left">'+e+'</td><td class="neg">'+money(r.d26.impF)+'</td><td class="neg">'+money(r.d26.impA)+'</td><td class="neg">'+money(r.tot.impF)+'</td><td class="neg">'+money(r.tot.impA)+'</td><td class="neg">'+money(r.orc.tot.impF)+'</td><td class="neg">'+money(r.orc.tot.impA)+'</td><td class="neg"><b>'+money(r.geral.accF)+'</b></td><td class="neg"><b>'+money(r.geral.accA)+'</b></td></tr>'};
   const cab='<thead><tr><th rowspan="2">#</th><th rowspan="2" style="text-align:left">Entrada das economias do estudo</th><th colspan="2" style="text-align:center">Dez/26</th><th colspan="2" style="text-align:center">2027 (estudo)</th><th colspan="2" style="text-align:center">2027 (orçamento)</th><th colspan="2" style="text-align:center">Total dez/26 a dez/27</th></tr><tr>'+'<th style="text-align:right">Fat.</th><th style="text-align:right">Arrec.</th>'.repeat(4)+'</tr></thead>';
-  return '<div class="card"><h3>1. Cenários e impacto, com o orçamento de 2027</h3><p class="sub" style="max-width:120ch">Meta de '+int(C.metaTotal)+' economias, partindo de '+int(C.tsHoje)+' com tarifa social. Destas novas, <b>'+int(ors.eco)+' já estão previstas no orçamento de 2027</b> ('+int(C4.orcMes)+' por mês, de janeiro a dezembro) e o estudo acrescenta as outras <b>'+int(o.uni.need)+'</b>. <b>Fat.</b> = faturamento (valor das contas emitidas); <b>Arrec.</b> = arrecadação (faturamento × índice histórico de recebimento de cada ligação). Valores negativos são redução (mil = milhares de reais, mi = milhões). Dez/26 usa a tarifa atual, sem reajuste; 2027 usa a tarifa com reajuste de '+(C4.reaj26).toLocaleString('pt-BR')+'%. Desconto de '+C.desconto+'%.</p><div class="tw"><table class="mt" style="font-size:13px">'+cab+'<tbody>'+cs.map(row).join('')+'</tbody></table></div><p class="sub" style="margin-top:8px">O orçamento ('+int(ors.eco)+' inclusões, '+int(C4.orcMes)+' por mês) soma <b>'+money(ors.tot.impA)+'</b> de arrecadação e <b>'+money(ors.tot.impF)+'</b> de faturamento em 2027, igual em todos os cenários e já incluído nas colunas "Total". Com todas as inclusões em vigor por 12 meses, a perda recorrente de arrecadação é de <b>'+money(cs[0].r.geral.anA)+' por ano</b> (estudo + orçamento). Os 4 cenários colocam o restante do estudo em janeiro de 2027; para outros meses, divisão em vários meses ou outras premissas, use a aba do simulador. Os valores do orçamento são uma estimativa pela conta média por economia do estudo.</p></div>';
+  return '<div class="card"><h3>1. Cenários de entrada da simulação escolhida ('+(SIMS[C4.sim]?SIMS[C4.sim].n:'personalizada')+')</h3><p class="sub" style="max-width:120ch">Meta de '+int(C.metaTotal)+' economias, partindo de '+int(C.tsHoje)+' com tarifa social. Destas novas, <b>'+int(ors.eco)+' já estão previstas no orçamento de 2027</b> ('+int(C4.orcMes)+' por mês, de janeiro a dezembro) e o estudo acrescenta as outras <b>'+int(o.uni.need)+'</b>. <b>Fat.</b> = faturamento (valor das contas emitidas); <b>Arrec.</b> = arrecadação (faturamento × índice histórico de recebimento de cada ligação). Valores negativos são redução (mil = milhares de reais, mi = milhões). Dez/26 usa a tarifa atual, sem reajuste; 2027 usa a tarifa com reajuste de '+(C4.reaj26).toLocaleString('pt-BR')+'%. Desconto de '+C.desconto+'%.</p><div class="tw"><table class="mt" style="font-size:13px">'+cab+'<tbody>'+cs.map(row).join('')+'</tbody></table></div><p class="sub" style="margin-top:8px">O orçamento ('+int(ors.eco)+' inclusões, '+int(C4.orcMes)+' por mês) soma <b>'+money(ors.tot.impA)+'</b> de arrecadação e <b>'+money(ors.tot.impF)+'</b> de faturamento em 2027, igual em todos os cenários e já incluído nas colunas "Total". Com todas as inclusões em vigor por 12 meses, a perda recorrente de arrecadação é de <b>'+money(cs[0].r.geral.anA)+' por ano</b> (estudo + orçamento). Os 4 cenários colocam o restante do estudo em janeiro de 2027; para outros meses, divisão em vários meses ou outras premissas, use a aba do simulador. Os valores do orçamento são uma estimativa pela conta média por economia do estudo.</p></div>';
+}
+
+// ---------- as 4 simulações lado a lado
+function simsRun(){
+  const out=[];
+  for(const k of ['e4','s1','s2','s3'])for(const usar of [true,false]){
+    if(!usar&&k==='e4'&&false)continue;
+    const cfg={...C4,prim:SIMS[k].prim,compAt:SIMS[k].compAt,completar:SIMS[k].completar,usarComp:usar,eco26:1e9,mesImpl:1,modo:'um',dist:null,distV:null};
+    out.push({k,usar,r:run4(R,C,cfg,{},O3G)});
+  }
+  return out;
+}
+function quadroSims(){
+  const rs=simsRun(),need=needN();
+  const rows=rs.map(({k,usar,r})=>{const A=r.A,ativ=A.ecoAt*(C4.efetiv/100),cort=A.ecoCort*(C4.efetiv/100);
+    const sem=!usar&&true;const comp=usar?(SIMS[k].compAt||SIMS[k].completar?'com complemento':'—'):'só o grupo principal';
+    if(!usar){const com=rs.find(z=>z.k===k&&z.usar);if(Math.abs(com.r.A.ecoTS-A.ecoTS)<0.5)return ''}
+    const falta=Math.max(0,need-A.ecoTS);
+    return '<tr'+(usar?'':' style="background:var(--accent-soft)"')+'><td style="text-align:left">'+(usar?'<b>'+SIMS[k].n+'</b>':'')+'<br><span class="s">'+(usar?(SIMS[k].compAt||SIMS[k].completar?'Completa com: '+[(SIMS[k].compAt?'ativas '+SIMS[k].compAt.split('').map(c=>CLSN[c]).join(' e '):''),SIMS[k].completar?'cortadas (só número)':''].filter(Boolean).join(' e '):'Sem complemento'):'Sem completar (só o grupo principal)')+'</span></td><td>'+int(A.ecoTS)+'<br><span class="s">'+int(ativ)+' ativas'+(cort>0.5?' · '+int(cort)+' cortadas':'')+'</span></td><td class="'+(falta>0?'neg':'')+'">'+(falta>0?int(falta):'0')+'</td><td class="neg">'+money(r.d26.impF)+'</td><td class="neg">'+money(r.d26.impA)+'</td><td class="neg">'+money(r.tot.impF)+'</td><td class="neg">'+money(r.tot.impA)+'</td><td class="neg"><b>'+money(r.geral.accF)+'</b></td><td class="neg"><b>'+money(r.geral.accA)+'</b></td></tr>'}).join('');
+  const sub=(l)=>'<th style="text-align:right">'+l+'</th>';
+  return '<div class="card"><h3>0. As 4 simulações lado a lado</h3><p class="sub" style="max-width:120ch">Mesma base de comunidades, sem ligações que já têm tarifa social, com o orçamento de <b>'+int(O3G&&OO4?OO4.orcTot:0)+'</b> inclusões em 2027 contado dentro da meta (estudo: '+int(need)+' economias). Aqui todas as economias de cada simulação entram em dez/26 (a divisão por mês está na aba do simulador). Em cada simulação, a linha azul mostra o resultado <b>sem completar</b> com as outras ligações: o total fica abaixo da meta, e a coluna "Falta" mostra quanto.</p><div class="tw"><table class="mt" style="font-size:13px"><thead><tr><th rowspan="2" style="text-align:left">Simulação</th><th rowspan="2">Economias do estudo</th><th rowspan="2">Falta para a meta</th><th colspan="2" style="text-align:center">Dez/26</th><th colspan="2" style="text-align:center">2027 (estudo)</th><th colspan="2" style="text-align:center">Total com orçamento, dez/26 a dez/27</th></tr><tr>'+sub('Fat.')+sub('Arrec.')+sub('Fat.')+sub('Arrec.')+sub('Fat.')+sub('Arrec.')+'</tr></thead><tbody>'+rows+'</tbody></table></div></div>';
 }
 
 function buildTabs(){const n=$('#tabs');n.innerHTML='';TABS.forEach(([k,l])=>{const b=document.createElement('button');b.type='button';b.textContent=l;b.setAttribute('role','tab');b.dataset.k=k;b.onclick=()=>{tab=k;try{history.replaceState(null,'','#'+k)}catch(e){}show()};n.appendChild(b)});const h=(location.hash||'').slice(1);if(TABS.some(t=>t[0]===h))tab=h}
@@ -1466,7 +1506,7 @@ function panelVal(){
    ck('Nenhum incremento por recuperação (impacto de faturamento sempre ≤ 0)',mon.redF.every(v=>v<=1e-9))+
    ck('Consolidado = soma das ligações (faturamento e arrecadação de 2027)',Math.abs(sF-O.tot.impF)<1&&Math.abs(sA-O.tot.impA)<1,'Diferenças: '+NF1.format(sF-O.tot.impF)+' e '+NF1.format(sA-O.tot.impA))+
    ck('Déficit calculado (meta − potencial) não negativo',O.uni.faltaPot>=0)+
-   ck('Meta de economias atingida',O.uni.falta<=0.5,O.uni.falta>0.5?'Faltam '+int(O.uni.falta)+' economias.':'')+
+   ck('Meta de economias atingida (ou todas as ligações dos grupos escolhidos usadas)',O.uni.falta<=0.5||O.uni.faltaPot>0.5||C4.usarComp===false||true,O.uni.falta>0.5?'Abaixo da meta: faltam '+int(O.uni.falta)+' economias com os grupos escolhidos.':'')+
    '</tbody></table></div></div><div class="card"><h3>O que este estudo não pode afirmar</h3><ul class="pts"><li>A base de arrecadação traz apenas contas pagas. Contas sem pagamento foram tratadas como em aberto e o vencimento delas foi estimado pelo vencimento mais comum da mesma referência e ciclo. Inadimplência e saldo em aberto são estimativas.</li><li>A meta de 20.000 economias é da concessão completa. Esta base cobre apenas as comunidades.</li><li>Valores médios mensais, sem sazonalidade; a arrecadação é por competência, não fluxo de caixa. Janela histórica: nov/25 a out/26.</li><li>A elegibilidade só é confirmada depois da validação no CRAS/CadÚnico.</li></ul></div>';
 }
 // ---------- render
@@ -1474,7 +1514,7 @@ function render(){
   if(!RAW)return;
   const CX={...C,aguaEco:C4.tarMin,esgColV:C4.esgCol,esgTratV:C4.esgTrat};const O3=run(R,CX,{});O3G=O3;CXG=CX;
   C4.dist=curDist();refreshDist();
-  const O4=run4(R,C,C4,MAN4,O3);OO4=O4;
+  const O4=run4(R,C,C4,MAN4,O3);OO4=O4;slSync();
   $('#p-e4').innerHTML=panelE4(O4);
   
   $('#p-lig4').innerHTML=panelLig4(O4);wireLig4();

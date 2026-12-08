@@ -40,3 +40,8 @@ Resultado padrão (todas em dez/26): 9.010 ligações, 10.128 novas economias, b
 Bairros (cenário padrão): mancha IBGE 6.901 economias (68,1%), só delimitação da concessionária 877 (8,7%), bairro sem mancha na malha 1.778 (17,6%), sem correspondência 572 (5,6%: Vila Constância e Q. Italiano). Limite: é a situação do bairro, não a posição exata da ligação. O PLHIS ainda não foi cruzado.
 
 `versoes_anteriores/` guarda versões antigas dos arquivos.
+
+
+### Simulações por tipo de esgoto (no mesmo simulador)
+
+O painel do simulador tem o grupo **Simulação: quais ligações entram**, com 4 simulações sobre a mesma base (sem ligações que já têm tarifa social, com o orçamento de 1.200 inclusões contado dentro da meta): **Estudo 4** (todas as ativas), **Simulação 1** (ativas com esgoto ativo de 93,8%, complemento com ativas de 56,2%), **Simulação 2** (ativas sem cobrança de esgoto + 56,2%, complemento com cortadas só como número) e **Simulação 3** (ativas só com cobrança de esgoto, 56,2% e 93,8%, complemento com ativas sem esgoto e cortadas; leitura assumida, ajustável). Cada simulação tem a opção *Completar com as outras ligações*: desligada, entra só o grupo principal e o total fica abaixo da meta (ex.: Simulação 1 sozinha traz 1.985 economias). Os grupos podem ser alterados (simulação *Personalizada*). A aba *Compilado* mostra as 4 lado a lado, com e sem complemento.
