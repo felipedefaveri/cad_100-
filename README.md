@@ -23,7 +23,7 @@ Conta por economia (todos os estudos): água R$ 66,72 (já com o reajuste de 202
 
 ## Versão só do Estudo 4 (clientes ativos, entrada em dez/26 e 2027)
 
-Arquivos independentes dos principais acima (que continuam como estavam). Trazem apenas o Estudo 4. A meta é **incrementar 10.127 economias** (de 9.873 para 20.000). Você define quantas economias entram em dez/26 (de 0 a 10.127, por campo ou controle deslizante) e o mês de 2027 em que entra o restante; os resultados se ajustam.
+Arquivos independentes dos principais acima (que continuam como estavam). Trazem apenas o Estudo 4. A meta é **incrementar 10.127 economias** (de 9.873 para 20.000). Dessas, **1.200 já estão previstas no orçamento de 2027** (100 inclusões por mês, de janeiro a dezembro; parâmetros editáveis no simulador e na aba Premissas do Excel), contadas dentro da meta: o estudo acrescenta as outras **8.927**. O orçamento é valorizado pela conta média por economia da carteira do estudo (estimativa; pode ser trocado por valor orçado) e aparece separado do estudo e somado no total. Você define quantas economias do estudo entram em dez/26 (de 0 a 8.927, por campo ou controle deslizante) e o mês de 2027 em que entra o restante; os resultados se ajustam.
 
 | Arquivo | Para que serve |
 |---|---|
