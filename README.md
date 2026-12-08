@@ -47,8 +47,8 @@ Bairros (cenário padrão): mancha IBGE 6.901 economias (68,1%), só delimitaç�
 O painel do simulador tem o grupo **Simulação: quais ligações entram**, com 4 simulações sobre a mesma base (sem ligações que já têm tarifa social, com o orçamento de 1.200 inclusões contado dentro da meta), numeradas da de maior para a de menor impacto na arrecadação quando completam a meta (premissas padrão, tudo em dez/26, total dez/26 a dez/27 com orçamento):
 
 1. **Simulação 1** (−R$ 5,64 mi): todas as ativas (Estudo 4); complemento com cortadas só como número.
-2. **Simulação 2** (−R$ 5,13 mi): ativas só com cobrança de esgoto (56,2% e 93,8%) **+ cortadas** (só como número, sem cobrança nem desconto; a base não tem ligações desligadas); chega à meta. Complemento opcional com ativas sem esgoto.
-3. **Simulação 3** (−R$ 5,13 mi): ativas com esgoto ativo de 93,8%; complemento com ativas de 56,2%, ainda falta 1.898. Empata em impacto com a Simulação 2; a que chega à meta vem primeiro.
-4. **Simulação 4** (−R$ 4,70 mi): ativas sem cobrança de esgoto + 56,2%; complemento com cortadas só como número.
+2. **Simulação 2** (−R$ 5,13 mi): ativas com esgoto ativo de 93,8%; complemento com ativas de 56,2%, ainda falta 1.898.
+3. **Simulação 3** (−R$ 4,70 mi): ativas sem cobrança de esgoto + 56,2%; complemento com cortadas só como número.
+4. **Simulação 4** (−R$ 4,63 mi completando; −R$ 0,26 mi sozinha): só cobrança de esgoto, ou seja, ligações com água cortada (não ativa) e esgoto ativo de 56,2%/93,8% (1.224 economias, pagam só o esgoto, R$ 37,49 ou R$ 62,58, com 50% de desconto) **+ demais cortadas** (936, só número; a base não tem ligações desligadas). Sozinha traz 2.160 economias; completa com todas as ativas.
 
 Cada simulação tem a opção *Completar com as outras ligações*: desligada, entra só o grupo principal e o total fica abaixo da meta (ex.: a Simulação 3 sozinha traz 1.985 economias). Os grupos podem ser alterados (*Personalizada*). A aba *Compilado* mostra as 4 lado a lado, com e sem complemento.
