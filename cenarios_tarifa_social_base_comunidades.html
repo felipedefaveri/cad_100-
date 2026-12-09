@@ -93,7 +93,7 @@ h4{font-family:var(--f-head)} .pm{display:grid;grid-template-columns:repeat(4,1f
 .tag{display:inline-block;padding:0 6px;border-radius:4px;font-size:11px;font-weight:600;background:var(--surface2)}
 .mt tr.tot td{background:var(--surface2);border-top:2px solid var(--line)}.s{color:var(--muted);font-size:11.5px}
 .ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px 24px;align-items:start}ul.pts{margin:0 0 6px 18px;padding:0}ul.pts li{margin:0 0 4px;max-width:110ch}
-.kpi .v{font-size:23px}table.mt{font-size:12.5px}table.mt th,table.mt td{padding:6px 7px}table.mt td:nth-child(2){max-width:250px}
+.kpi .v{font-size:23px}table.mt{font-size:12.5px}table.mt tr.ref td{background:var(--surface2);font-style:italic}table.mt th,table.mt td{padding:6px 7px}table.sc td:nth-child(2){white-space:normal;min-width:230px;max-width:300px}
 </style></head><body>
 <header><div><h1>Cenários de tarifa social · base de comunidades</h1><p>Três cenários para chegar a 20.000 economias com tarifa social, com o impacto em faturamento e arrecadação. Escolha quando as economias entram e veja o pior e o melhor cenário.</p></div><div class="unit" id="basenote"></div></header>
 <main style="max-width:1360px;margin:0 auto"><div class="card"><div class="ctl" id="ctl"></div></div><div id="out"><div class="card"><p class="sub">Carregando a base de ligações…</p></div></div></main>
@@ -503,6 +503,31 @@ function cenarios(c4, R, c, O, opt) {
   return { out, orc, need, orcN };
 }
 
+function limites(c4, R, c, O, opt, X) {
+  opt = opt || {};
+  const ent = opt.eco26 === 0 ? (opt.mesImpl || 1) : 0;             // 0 = dez/26
+  const k26 = 1 / (1 + c4.DEF4.reaj26 / 100);
+  const f26 = ent === 0 ? k26 : 0, f27 = ent === 0 ? 12 : 13 - ent;
+  const cfg = { ...c4.DEF4, eco26: 1e9, mesImpl: 1, prim: 'ABC', compAt: '', completar: true, cortPrim: true, soEsg: true, usarComp: true, modo: 'um', dist: null };
+  const r = c4.run4(R, { ...c, metaTotal: 1e9 }, cfg, {}, O);
+  const U = r.sel.map(u => ({ eco: u.p.eco, cls: u.cort ? (u.nMes > 0 ? 'CE' : 'CO') : u.esgCls, dA: -u.impArrMes, dF: u.redMes }));
+  const need = X.need;
+  const pick = (key, asc) => {
+    const s = [...U].sort((a, b) => asc ? a[key] / a.eco - b[key] / b.eco : b[key] / b.eco - a[key] / a.eco);
+    let rest = need, m = 0, mix = {};
+    for (const u of s) { if (rest <= 0) break; const t = Math.min(u.eco, rest); m += u[key] * t / u.eco; rest -= t; mix[u.cls] = (mix[u.cls] || 0) + t; }
+    return { m, mix, eco: need - rest };
+  };
+  const mk = (key, asc, orcM, orc27) => {
+    const p = pick(key, asc), d26 = -p.m * f26, d27 = -p.m * f27;
+    return { mix: p.mix, eco: p.eco, dM: -p.m + orcM, d26, d27: d27 + orc27, acc: d26 + d27 + orc27, an: (-p.m + orcM) * 12 };
+  };
+  const o = X.orc;
+  const F = { pior: mk('dF', false, o.dFm, o.d27F), melhor: mk('dF', true, o.dFm, o.d27F) };
+  const A = { pior: mk('dA', false, o.dAm, o.d27A), melhor: mk('dA', true, o.dAm, o.d27A) };
+  return { F, A, f26, f27 };
+}
+
 const NF=new Intl.NumberFormat('pt-BR');const int=n=>NF.format(Math.round(n));
 const rs=n=>(n<-0.5?'−':'')+'R$ '+int(Math.abs(n));
 const mi=n=>(n<-0.5?'−':'')+'R$ '+(Math.abs(n)/1e6).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' mi';
@@ -525,7 +550,7 @@ function tab(X,k){
   const {S,rows,T}=X.out[k],orc=X.orc,dash='<td>—</td>';
   const rw=(base,nome,eco,r,extra)=>'<tr'+(extra||'')+'><td>'+base+'</td><td style="text-align:left">'+nome+'</td><td>'+int(eco)+'</td>'+(r?'<td>'+rs(r.fatSemM)+'</td><td class="neg">'+rs(r.dFm)+'</td><td>'+rs(r.arrSemM)+'</td><td class="neg">'+rs(r.dAm)+'</td><td>'+(r.fatSemM?pct(1-r.arrSemM/r.fatSemM):'—')+'</td><td class="neg">'+rs(r.accF)+'</td><td class="neg">'+rs(r.accA)+'</td>':'<td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td>')+'</tr>';
   const acc=r=>({...r,accF:(r.d26F||0)+(r.d27F||0),accA:(r.d26A||0)+(r.d27A||0)});
-  let h='<div class="tw"><table class="mt"><thead><tr><th>Base</th><th style="text-align:left">Tipo de cliente</th><th>Tot. eco.</th><th>Fat. mensal sem TS</th><th>Δ Fat. por mês</th><th>Arrec. mensal sem TS</th><th>Δ Arrec. por mês</th><th>Inadimpl.</th><th>Δ Fat. dez/26 a dez/27</th><th>Δ Arrec. dez/26 a dez/27</th></tr></thead><tbody>';
+  let h='<div class="tw"><table class="mt sc"><thead><tr><th>Base</th><th style="text-align:left">Tipo de cliente</th><th>Tot. eco.</th><th>Fat. mensal sem TS</th><th>Δ Fat. por mês</th><th>Arrec. mensal sem TS</th><th>Δ Arrec. por mês</th><th>Inadimpl.</th><th>Δ Fat. dez/26 a dez/27</th><th>Δ Arrec. dez/26 a dez/27</th></tr></thead><tbody>';
   h+=rw('base INOVA','Cenário atual: economias com tarifa social',CX.tsHoje,null);
   h+=rw('orçamento','Economias contempladas no orçamento',orc.eco,acc({fatSemM:orc.fatSemM,dFm:orc.dFm,arrSemM:orc.arrSemM,dAm:orc.dAm,d26F:0,d26A:0,d27F:orc.d27F,d27A:orc.d27A}));
   for(const r of rows)h+=rw(r.papel,r.nome+(r.eco<r.disp-0.5?' <span class="s">(usa '+int(r.eco)+' de '+int(r.disp)+')</span>':''),r.eco,acc(r));
@@ -538,15 +563,15 @@ function render(){
   const o=ST.ent===0?{eco26:1e9,mesImpl:1}:{eco26:0,mesImpl:ST.ent};
   const X=cenarios({DEF4,run4},R,CX,O3,{...o});
   const lab=ST.ent===0?'dez/26':MESES[ST.ent-1]+'/27';
-  const A=X.out.map(z=>z.T);
+  const A=X.out.map(z=>z.T);const B=limites({DEF4,run4},R,CX,O3,o,X);
   const iMin=A.reduce((b,t,i)=>t.accA<A[b].accA?i:b,0),iMax=A.reduce((b,t,i)=>t.accA>A[b].accA?i:b,0);
   const fecha=A.map((t,i)=>t.falta<=0.5?i:-1).filter(i=>i>=0);const iMelhorMeta=fecha.length?fecha.reduce((b,i)=>A[i].accA>A[b].accA?i:b,fecha[0]):-1;
   const nm=i=>X.out[i].S.nome;
-  let h='<div class="read bad"><p><b>Pior cenário para o incremento: '+nm(iMin)+'.</b> Perde '+ma(A[iMin].accA)+' de arrecadação e '+ma(A[iMin].accF)+' de faturamento de dez/26 a dez/27 (entrada: '+lab+'); no ano seguinte, a perda recorrente é de '+ma(A[iMin].anA)+' de arrecadação e '+ma(A[iMin].anF)+' de faturamento por ano.</p></div>'+
-   '<div class="read good"><p><b>Melhor cenário: '+nm(iMax)+'.</b> Perde '+ma(A[iMax].accA)+' de arrecadação e '+ma(A[iMax].accF)+' de faturamento'+(A[iMax].falta>0.5?', mas fica '+int(A[iMax].falta)+' economias abaixo da meta de 20.000.':'.')+(iMelhorMeta>=0&&iMelhorMeta!==iMax?' <b>Entre os que chegam à meta, o melhor é o '+nm(iMelhorMeta)+'</b>: '+ma(A[iMelhorMeta].accA)+' de arrecadação e '+ma(A[iMelhorMeta].accF)+' de faturamento.':'')+'</p></div>';
+  let h='<div class="read bad"><p><b>Pior cenário para o incremento: '+nm(iMin)+'.</b> Perde '+ma(A[iMin].accA)+' de arrecadação e '+ma(A[iMin].accF)+' de faturamento de dez/26 a dez/27 (entrada: '+lab+'); no ano seguinte, a perda recorrente é de '+ma(A[iMin].anA)+' de arrecadação e '+ma(A[iMin].anF)+' de faturamento por ano. Pior possível da base: '+ma(B.A.pior.acc)+' de arrecadação e '+ma(B.F.pior.acc)+' de faturamento.</p></div>'+
+   '<div class="read good"><p><b>Melhor cenário: '+nm(iMax)+'.</b> Perde '+ma(A[iMax].accA)+' de arrecadação e '+ma(A[iMax].accF)+' de faturamento'+(A[iMax].falta>0.5?', mas fica '+int(A[iMax].falta)+' economias abaixo da meta de 20.000.':'.')+' Melhor possível da base: '+ma(B.A.melhor.acc)+' de arrecadação e '+ma(B.F.melhor.acc)+' de faturamento.'+(iMelhorMeta>=0&&iMelhorMeta!==iMax?' <b>Entre os que chegam à meta, o melhor é o '+nm(iMelhorMeta)+'</b>: '+ma(A[iMelhorMeta].accA)+' de arrecadação e '+ma(A[iMelhorMeta].accF)+' de faturamento.':'')+'</p></div>';
   h+='<div class="kpis">'+X.out.map((z,i)=>{const T=z.T;return '<div class="kpi"><div class="l">'+z.S.nome+(i===iMin?' · pior':i===iMax?' · melhor':'')+'</div><div class="v neg">'+mi(T.accA)+'</div><div class="n">arrecadação, dez/26 a dez/27<br>faturamento '+mi(T.accF)+'<br>'+(T.falta>0.5?'<b class="neg">faltam '+int(T.falta)+' economias</b>':'<b class="pos">chega à meta</b>')+'</div></div>'}).join('')+'</div>';
   h+='<div class="card"><h3>Comparação dos três cenários</h3><p class="sub">Variação em relação à carteira sem esses novos beneficiados. Negativo = redução. Entrada das economias do estudo: '+lab+'. Já inclui o orçamento de '+int(X.orcN)+' economias em 2027.</p><div class="tw"><table class="mt"><thead><tr><th style="text-align:left">Cenário</th><th>Economias do estudo</th><th>Total de economias</th><th>Falta p/ meta</th><th>Δ Fat. dez/26</th><th>Δ Fat. 2027</th><th>Δ Fat. acumulado</th><th>Δ Arrec. dez/26</th><th>Δ Arrec. 2027</th><th>Δ Arrec. acumulado</th><th>Perda anual recorrente (arrec.)</th></tr></thead><tbody>'+
-   X.out.map((z,i)=>{const T=z.T;return '<tr><td style="text-align:left"><b>'+z.S.nome+'</b><br><span class="s">'+z.S.desc+'</span></td><td>'+int(T.estudo)+'</td><td>'+int(T.total)+'</td><td class="'+(T.falta>0.5?'neg':'')+'">'+int(T.falta)+'</td><td class="neg">'+rs(T.d26F)+'</td><td class="neg">'+rs(T.d27F)+'</td><td class="neg"><b>'+rs(T.accF)+'</b></td><td class="neg">'+rs(T.d26A)+'</td><td class="neg">'+rs(T.d27A)+'</td><td class="neg"><b>'+rs(T.accA)+'</b></td><td class="neg">'+rs(T.anA)+'</td></tr>'}).join('')+'</tbody></table></div></div>';
+   X.out.map((z,i)=>{const T=z.T;return '<tr><td style="text-align:left"><b>'+z.S.nome+'</b><br><span class="s">'+z.S.desc+'</span></td><td>'+int(T.estudo)+'</td><td>'+int(T.total)+'</td><td class="'+(T.falta>0.5?'neg':'')+'">'+int(T.falta)+'</td><td class="neg">'+rs(T.d26F)+'</td><td class="neg">'+rs(T.d27F)+'</td><td class="neg"><b>'+rs(T.accF)+'</b></td><td class="neg">'+rs(T.d26A)+'</td><td class="neg">'+rs(T.d27A)+'</td><td class="neg"><b>'+rs(T.accA)+'</b></td><td class="neg">'+rs(T.anA)+'</td></tr>'}).join('')+['pior','melhor'].map(k=>'<tr class="ref"><td style="text-align:left"><b>'+(k==='pior'?'Pior possível da base':'Melhor possível da base')+'</b><br><span class="s">referência: '+(k==='pior'?'as economias de maior perda':'as economias de menor perda')+'</span></td><td>'+int(X.need)+'</td><td>'+int(CX.metaTotal)+'</td><td>0</td><td class="neg">'+rs(B.F[k].d26)+'</td><td class="neg">'+rs(B.F[k].d27)+'</td><td class="neg"><b>'+rs(B.F[k].acc)+'</b></td><td class="neg">'+rs(B.A[k].d26)+'</td><td class="neg">'+rs(B.A[k].d27)+'</td><td class="neg"><b>'+rs(B.A[k].acc)+'</b></td><td class="neg">'+rs(B.A[k].an)+'</td></tr>').join('')+'</tbody></table></div><p class="s" style="margin:8px 0 0">As linhas de referência escolhem, em toda a base (ativas e cortadas), as economias de maior ou de menor perda até completar a meta, sem seguir a ordem de prioridade dos cenários; faturamento e arrecadação são escolhidos cada um pelo seu critério. Os cenários ficam entre as duas linhas.</p></div>';
   X.out.forEach((z,k)=>{h+='<div class="card"><h3>'+z.S.nome+' · '+z.S.desc+'</h3><p class="sub">Grupos em ordem de entrada, até a meta de 20.000 economias. Valores mensais com a tarifa de 2027; Δ = efeito do desconto de 50%.</p>'+tab(X,k)+'</div>'});
   h+='<div class="card"><h3>Como ler</h3><ul class="pts"><li>Base: ligações residenciais de comunidades, sem tarifa social e com até 10 economias. As 9.873 que já têm tarifa social e as 1.200 do orçamento contam dentro da meta.</li><li>Conta normal por economia: água R$ 66,72, mais esgoto de R$ 37,49 (56,2%) ou R$ 62,58 (93,8%), já com o reajuste de 9,2049% de 2027. Dez/26 usa a tarifa atual, sem reajuste. Desconto da tarifa social: 50%.</li><li>Arrecadação considera a inadimplência histórica de cada ligação (12 meses). Dentro de cada grupo, entram primeiro as ligações de menor consumo, até completar o que falta.</li><li>Economias cortadas com esgoto ativo pagam só o esgoto (estimativa pela tarifa); as demais cortadas entram só como número, sem faturamento. A base não tem ligações desligadas.</li><li>O orçamento usa o valor médio por economia ativa do Estudo 4 e é igual em todos os cenários.</li></ul></div>';
   $('#out').innerHTML=h;
