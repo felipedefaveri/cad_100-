@@ -52,3 +52,12 @@ O painel do simulador tem o grupo **Simulação: quais ligações entram**, com 
 4. **Simulação 4** (−R$ 4,63 mi completando; −R$ 0,26 mi sozinha): só cobrança de esgoto, ou seja, ligações com água cortada (não ativa) e esgoto ativo de 56,2%/93,8% (1.224 economias, pagam só o esgoto, R$ 37,49 ou R$ 62,58, com 50% de desconto) **+ demais cortadas** (936, só número; a base não tem ligações desligadas). Sozinha traz 2.160 economias; completa com todas as ativas.
 
 Cada simulação tem a opção *Completar com as outras ligações*: desligada, entra só o grupo principal e o total fica abaixo da meta (ex.: a Simulação 3 sozinha traz 1.985 economias). Os grupos podem ser alterados (*Personalizada*). A aba *Compilado* mostra as 4 lado a lado, com e sem complemento.
+
+
+### Cenários da planilha "cenários_tarifa_social_base_comunidades" (HTML à parte)
+
+`cenarios_tarifa_social_base_comunidades.html` calcula os 3 cenários da planilha (prioridade e complementos empilhados até 20.000 economias, com as 9.873 atuais e as 1.200 do orçamento), com faturamento, arrecadação e inadimplência por grupo, e permite escolher quando as economias entram (dez/26 a dez/27). Não altera o simulador do Estudo 4.
+
+- **Cenário 1**: ativas esgoto 93,8% (1.985), 56,2% (5.044) e sem esgoto (1.898 de 3.026). Pior: −R$ 5,82 mi de arrecadação e −R$ 6,25 mi de faturamento de dez/26 a dez/27.
+- **Cenário 2**: ativas 56,2% (5.044), sem esgoto (3.026) e cortadas (857 de 936). −R$ 4,73 mi / −R$ 5,08 mi; melhor entre os que chegam à meta.
+- **Cenário 3**: água cortada com esgoto ativo (1.224, pagam só o esgoto), demais cortadas (936) e ativas sem esgoto (3.026): 16.259, faltam 3.741. −R$ 1,82 mi / −R$ 2,05 mi.
