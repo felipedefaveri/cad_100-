@@ -14,8 +14,8 @@ OUT=sys.argv[1]
 def C(h): return RGBColor.from_string(h)
 NAVY,MID,SOFT,SAND,GREY,INK,MUTED,RULE,PALE,NEG='003A66','4F7699','9DB4C8','8C7B5A','C3C9CF','16222E','5C6975','D5DBE1','DCE6EE','9A2E2E'
 SERIF,SANS='Cambria','Calibri'
-GC={'C':NAVY,'B':MID,'A':SOFT,'CE':SAND,'CO':GREY}
-GN={'C':'Ativas com esgoto de 93,8%','B':'Ativas com esgoto de 56,2%','A':'Ativas sem cobrança de esgoto','CE':'Cortadas com esgoto ativo','CO':'Demais cortadas'}
+GC={'C':NAVY,'B':MID,'A':SOFT,'CE':SAND,'DE':'B9AD92','CO':GREY}
+GN={'C':'Ativas com esgoto de 93,8%','B':'Ativas com esgoto de 56,2%','A':'Ativas sem cobrança de esgoto','CE':'Cortadas com esgoto ativo','DE':'Desligadas ou outra situação, com esgoto ativo','CO':'Demais cortadas'}
 def ni(n): return f'{round(n):,}'.replace(',','.')
 def mi(n,d=2): return ('−' if n<-0.5 else '')+'R$ '+f'{abs(n)/1e6:,.{d}f}'.replace(',','X').replace('.',',').replace('X','.')+' mi'
 def rs(n): return ('−' if n<-0.5 else '')+'R$ '+ni(abs(n))
@@ -141,13 +141,13 @@ for i,(v,l) in enumerate(xs):
 tb(s,LM+11.0,2.1,1.9,0.8,'',size=10)
 # gráfico empilhado
 cd=CategoryChartData(); cd.categories=[c['nome'] for c in CEN]
-groups=['C','B','A','CE','CO']
+groups=['C','B','A','CE','DE','CO']
 def eco(c,g):
     for r in c['rows']:
         if r['g']==g: return r['eco']
     return 0
 for g in groups: cd.add_series(GN[g],[round(eco(c,g)) for c in CEN])
-gf=s.shapes.add_chart(XL_CHART_TYPE.BAR_STACKED,Inches(LM),Inches(3.35),Inches(CW-0.1),Inches(2.7),cd); ch=gf.chart
+gf=s.shapes.add_chart(XL_CHART_TYPE.BAR_STACKED,Inches(LM),Inches(3.3),Inches(CW-0.1),Inches(2.5),cd); ch=gf.chart
 ch.has_legend=False; ch.has_title=False; ch.font.name=SANS
 pl=ch.plots[0]; pl.gap_width=45; pl.overlap=100
 ca=ch.category_axis; ca.reverse_order=True; style_axis_text(ca,13,INK); ca.format.line.fill.background(); ca.major_tick_mark=XL_TICK_MARK.NONE; ca.tick_labels.font.bold=True
@@ -156,10 +156,11 @@ for i,g in enumerate(groups):
     ser=pl.series[i]; ser.format.fill.solid(); ser.format.fill.fore_color.rgb=C(GC[g]); ser.format.line.color.rgb=C('FFFFFF'); ser.format.line.width=Pt(1)
     for k,c in enumerate(CEN):
         e=eco(c,g)
-        if e>0.5: set_point_label(ser.points[k],ni(e),size=13,color=('16222E' if g in('A','CO') else 'FFFFFF'),pos=XL_LABEL_POSITION.CENTER)
-legend(s,LM+1.35,6.15,[(GN[g],GC[g]) for g in groups],gap=0.2,size=11)
-tb(s,LM,6.55,CW,0.4,'Cada barra soma as mesmas 8.927 economias adicionais; muda a ordem em que os grupos entram. Cada grupo é usado por inteiro antes de passar ao seguinte. Base atual (9.873) e orçamento 2027 (1.200) são iguais nos três cenários.',size=11,color=MUTED)
-notes(s,'Composição das 8.927 economias adicionais por cenário. Cenário 1: ativas com esgoto 93,8% (1.985), ativas com esgoto 56,2% (5.044) e ativas sem cobrança de esgoto (1.898 de 3.026 disponíveis). Cenário 2: ativas 56,2% (5.044), ativas sem esgoto (3.026) e demais cortadas (857 de 936). Cenário 3: cortadas com esgoto ativo (1.224; pagam só o esgoto), demais cortadas (936; só número), ativas sem esgoto (3.026) e ativas 56,2% (3.741 de 5.044).\n\nMétodo: cada grupo é calculado em separado e usado por inteiro antes do seguinte; dentro do grupo, ordem da lista de prioridade do estudo anterior e depois menor consumo médio; a ligação entra inteira. Cortadas com esgoto ativo: água cortada, só o esgoto é cobrado (estimativa pela tarifa do esgoto) com 50% de desconto. Demais cortadas: entram só como número, sem faturamento e sem desconto. A base não registra ligações desligadas, apenas cortadas.')
+        if e>200: set_point_label(ser.points[k],ni(e),size=13,color=('16222E' if g in('A','CO') else 'FFFFFF'),pos=XL_LABEL_POSITION.CENTER)
+legend(s,LM+1.35,5.88,[(GN[g],GC[g]) for g in groups[:4]],gap=0.2,size=11)
+legend(s,LM+1.35,6.15,[(GN['DE']+' ('+ni(eco(CEN[2],'DE'))+' economias, cenário 3)',GC['DE']),(GN['CO'],GC['CO'])],gap=0.2,size=11)
+tb(s,LM,6.5,CW,0.4,'Cada barra soma as mesmas 8.927 economias adicionais; muda a ordem em que os grupos entram. Cada grupo é usado por inteiro antes de passar ao seguinte. Base atual (9.873) e orçamento 2027 (1.200) são iguais nos três cenários.',size=11,color=MUTED)
+notes(s,'Composição das 8.927 economias adicionais por cenário. Cenário 1: ativas com esgoto 93,8% (1.985), ativas com esgoto 56,2% (5.044) e ativas sem cobrança de esgoto (1.898 de 3.026 disponíveis). Cenário 2: ativas 56,2% (5.044), ativas sem esgoto (3.026) e demais cortadas (857 de 936). Cenário 3: cortadas com esgoto ativo (1.224; só número), desligadas ou em outra situação de água com esgoto ativo (50; pagam só o esgoto), demais cortadas (936; só número), ativas sem esgoto (3.026) e ativas 56,2% (3.691 de 5.044).\n\nMétodo: cada grupo é calculado em separado e usado por inteiro antes do seguinte; dentro do grupo, ordem da lista de prioridade do estudo anterior e depois menor consumo médio; a ligação entra inteira. Água cortada (com ou sem esgoto ativo): a ligação entra só como número, sem faturamento e sem arrecadação, antes e depois da tarifa social. Água desligada a pedido, potencial ou factível com esgoto ativo (grupo pequeno, vindo da base geral): entra com a conta de esgoto estimada pela tarifa e 50% de desconto. Ligações fora desses casos seguem fora do estudo.')
 
 # ============================================================ 3. impacto financeiro
 T=[c['T'] for c in CEN]
@@ -188,7 +189,7 @@ def sect(lab,key,y,k0):
     table(s,tx,y,tw,[1.1,0.95,0.95,1.05,tw-4.05],rows,size=11,rowh=0.34,boldrows=())
 sect('Arrecadação','A',2.1,0); sect('Faturamento','F',3.9,0)
 tb(s,tx,5.55,tw,1.2,[[('O efeito anual recorrente ',{'bold':True,'size':11,'color':NAVY}),('é a redução em 12 meses com todas as economias na tarifa social. Não depende do mês de implantação e não deve ser somado ao acumulado.',{'size':11,'color':MUTED})],[('Dezembro de 2026 usa a tarifa atual, sem reajuste; o reajuste de 9,2049% vale a partir de janeiro de 2027.',{'size':11,'color':MUTED})]],spacing=1.05)
-notes(s,f'Impacto financeiro com as 8.927 adicionais entrando na tarifa social em dezembro/2026, mais o orçamento 2027 (1.200 economias, 100 por mês, valorizadas pela conta média das ativas do Estudo 4 e iguais nos três cenários). Redução = faturamento (ou arrecadação) com tarifa normal menos o valor com 50% de desconto. Arrecadação = faturamento × índice de recebimento histórico de cada ligação (nov/2025 a out/2026); não há inadimplência projetada diferente da histórica.\n\nDiferença entre o cenário de maior e o de menor impacto financeiro: {rs(dA)} na arrecadação acumulada e {rs(T[iMin]["accF"]-T[iMax]["accF"])} no faturamento, calculadas sobre os valores sem arredondamento. O detalhamento por período, por grupo e por mês está no HTML (Estudo de Tarifa Social 2027).')
+notes(s,f'Impacto financeiro com as 8.927 adicionais entrando na tarifa social em dezembro/2026, mais o orçamento 2027 (1.200 economias, 100 por mês, valorizadas pela conta média das ativas do Estudo 4 e iguais nos três cenários). Redução = faturamento (ou arrecadação) com tarifa normal menos o valor com 50% de desconto. Arrecadação = faturamento × (1 − 5,23%): inadimplência única sugerida pelo corporativo, igual antes e depois da tarifa social; o histórico de cada ligação (nov/2025 a out/2026) não entra no cálculo.\n\nDiferença entre o cenário de maior e o de menor impacto financeiro: {rs(dA)} na arrecadação acumulada e {rs(T[iMin]["accF"]-T[iMax]["accF"])} no faturamento, calculadas sobre os valores sem arredondamento. O detalhamento por período, por grupo e por mês está no HTML (Estudo de Tarifa Social 2027).')
 
 # ============================================================ 4. o que explica
 s=prs.slides.add_slide(blank)
@@ -198,8 +199,8 @@ per={}
 for c in CEN:
     for r in c['rows']:
         if r['g'] not in per or abs(r['eco']-r['disp'])<0.5: per[r['g']]=(r['fatSemM']/r['eco'],-r['dAm']/r['eco'],r['eco'])
-tb(s,LM,2.05,5.6,0.55,[[('Redução mensal de arrecadação por economia',{'bold':True,'size':13,'color':NAVY})],[('R$ por mês, com a tarifa de 2027 e a inadimplência histórica do grupo',{'size':11,'color':MUTED})]])
-gs=['C','B','A','CE','CO']
+tb(s,LM,2.05,5.6,0.55,[[('Redução mensal de arrecadação por economia',{'bold':True,'size':13,'color':NAVY})],[('R$ por mês, com a tarifa de 2027 e inadimplência de 5,23%',{'size':11,'color':MUTED})]])
+gs=['C','B','A','CE','DE','CO']
 cd=CategoryChartData(); cd.categories=[GN[g] for g in gs]; cd.add_series('Redução por economia',[round(per[g][1],2) if g in per else 0 for g in gs])
 gf=s.shapes.add_chart(XL_CHART_TYPE.BAR_CLUSTERED,Inches(LM),Inches(2.75),Inches(5.7),Inches(3.0),cd); ch=gf.chart
 ch.has_title=False; ch.has_title=False; ch.has_legend=False; ch.font.name=SANS; pl=ch.plots[0]; pl.gap_width=50; pl.vary_by_categories=False
@@ -210,7 +211,7 @@ for k,g in enumerate(gs):
     pt=ser.points[k]; pt.format.fill.solid(); pt.format.fill.fore_color.rgb=C(GC[g])
     v=per[g][1] if g in per else 0
     set_point_label(pt,('R$ '+f'{v:.2f}'.replace('.',',')) if v>0.005 else 'R$ 0,00',size=11,color=INK,bold=True,pos=XL_LABEL_POSITION.OUTSIDE_END)
-tb(s,LM,5.85,5.7,1.0,[[('Esgoto coletado (56,2%) e tratado (93,8%) elevam a conta e, com ela, o valor do desconto. ',{'size':11,'color':MUTED}),('Cortadas com esgoto ativo',{'size':11,'bold':True,'color':INK}),(' pagam só o esgoto (estimativa pela tarifa). ',{'size':11,'color':MUTED}),('Demais cortadas',{'size':11,'bold':True,'color':INK}),(' não faturam e entram só como número.',{'size':11,'color':MUTED})]],spacing=1.05)
+tb(s,LM,5.85,5.7,1.0,[[('Esgoto coletado (56,2%) e tratado (93,8%) elevam a conta e, com ela, o valor do desconto. ',{'size':11,'color':MUTED}),('Cortadas com esgoto ativo',{'size':11,'bold':True,'color':INK}),(' e ',{'size':11,'color':MUTED}),('demais cortadas',{'size':11,'bold':True,'color':INK}),(' não entram no faturamento nem na arrecadação: contam só como economias. ',{'size':11,'color':MUTED}),('Desligadas com esgoto ativo',{'size':11,'bold':True,'color':INK}),(' pagam só o esgoto.',{'size':11,'color':MUTED})]],spacing=1.05)
 # contribuição por cenário
 x2=6.9; w2=13.333-LM-x2
 tb(s,x2,2.05,w2,0.55,[[('Redução acumulada por grupo, dez/2026 a dez/2027',{'bold':True,'size':13,'color':NAVY})],[('R$ milhões, por cenário; orçamento 2027 igual nos três',{'size':11,'color':MUTED})]])
@@ -234,11 +235,11 @@ for i,g in enumerate(sers):
         if v>0.45: set_point_label(ser.points[k],f'{v:.2f}'.replace('.',','),size=11,color=('16222E' if g in('A','CO','ORC') else 'FFFFFF'),pos=XL_LABEL_POSITION.CENTER)
 for k,c in enumerate(CEN): pass
 legend(s,x2,5.15,[(GN[g],GC[g]) for g in ['C','B','A']],gap=.15,size=10)
-legend(s,x2,5.4,[(GN['CE'],GC['CE']),('Orçamento 2027',PALE)],gap=.15,size=10)
+legend(s,x2,5.4,[('Desligadas, esgoto ativo',GC['DE']),('Orçamento 2027',PALE)],gap=.15,size=10)
 # destaque
 rect(s,x2,5.85,0.05,0.9,NAVY)
-tb(s,x2+0.2,5.82,w2-0.2,1.0,[[(f'{mi(dA).replace("−","")} ',{'bold':True,'size':20,'color':NAVY,'font':SERIF}),('separam os cenários 1 e 3 na arrecadação acumulada.',{'size':12,'color':INK})],[('O cenário 1 começa pelas ativas com esgoto, onde a conta e o desconto são maiores; o cenário 3 começa por cortadas com esgoto ativo e por grupos sem faturamento.',{'size':11,'color':MUTED})]],spacing=1.0)
-notes(s,'Valores por economia: redução mensal de arrecadação com a tarifa de 2027 (água 66,72; esgoto coletado 56,2% +37,49; esgoto tratado 93,8% +62,58), desconto de 50% e índice de recebimento histórico do grupo. Cada valor é a média do grupo quando usado por inteiro. Ativas sem cobrança de esgoto: só água. Cortadas com esgoto ativo: cobrança só do esgoto, estimada pela tarifa. Demais cortadas: sem faturamento, sem desconto e sem arrecadação; não são tratadas como recuperação financeira.\n\nO gráfico da direita decompõe a redução acumulada de dez/2026 a dez/2027 (entrada em dez/2026) por grupo, mais o orçamento 2027. A diferença entre os cenários vem do tamanho de cada grupo usado e do valor por economia de cada um. Cálculos feitos sobre valores sem arredondamento.')
+tb(s,x2+0.2,5.82,w2-0.2,1.0,[[(f'{mi(dA).replace("−","")} ',{'bold':True,'size':20,'color':NAVY,'font':SERIF}),('separam os cenários 1 e 3 na arrecadação acumulada.',{'size':12,'color':INK})],[('O cenário 1 começa pelas ativas com esgoto, onde a conta e o desconto são maiores; o cenário 3 começa por cortadas, que não entram no faturamento, e só depois usa as ativas.',{'size':11,'color':MUTED})]],spacing=1.0)
+notes(s,'Valores por economia: redução mensal de arrecadação com a tarifa de 2027 (água 66,72; esgoto coletado 56,2% +37,49; esgoto tratado 93,8% +62,58), desconto de 50% e inadimplência de 5,23%. Cada valor é a média do grupo quando usado por inteiro. Ativas sem cobrança de esgoto: só água. Cortadas (com ou sem esgoto ativo): sem faturamento e sem arrecadação, antes e depois; não são tratadas como recuperação financeira. Desligadas ou em outra situação com esgoto ativo: só a conta de esgoto, estimada pela tarifa, com 50% de desconto.\n\nO gráfico da direita decompõe a redução acumulada de dez/2026 a dez/2027 (entrada em dez/2026) por grupo, mais o orçamento 2027. A diferença entre os cenários vem do tamanho de cada grupo usado e do valor por economia de cada um. Cálculos feitos sobre valores sem arredondamento.')
 
 # ============================================================ 5. implantação e decisão
 s=prs.slides.add_slide(blank)

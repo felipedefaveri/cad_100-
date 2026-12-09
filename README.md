@@ -61,3 +61,12 @@ Cada simulação tem a opção *Completar com as outras ligações*: desligada, 
 - **Cenário 1**: ativas esgoto 93,8% (1.985), 56,2% (5.044) e sem esgoto (1.898 de 3.026). Pior: −R$ 5,82 mi de arrecadação e −R$ 6,25 mi de faturamento de dez/26 a dez/27.
 - **Cenário 2**: ativas 56,2% (5.044), sem esgoto (3.026) e cortadas (857 de 936). −R$ 4,73 mi / −R$ 5,08 mi.
 - **Cenário 3**: água cortada com esgoto ativo (1.224, pagam só o esgoto), demais cortadas (936), ativas sem esgoto (3.026) e ativas com esgoto 56,2% (3.741 de 5.044). Chega a 20.000. Melhor: −R$ 4,17 mi / −R$ 4,57 mi.
+
+## Estudo de tarifa social 2027 · versão revisada (v2)
+
+| Arquivo | O que é |
+|---|---|
+| `estudo_tarifa_social_2027_v2.html` | HTML revisado (offline, logo embutida): visão geral, três cenários, comparativo, cronograma por mês de implantação, mapa das ligações e premissas. Inadimplência de 5,23%; água cortada sem faturamento. O fundo do mapa precisa de internet. |
+| `estudo_tarifa_social_2027_v2.pptx` | Apresentação de 5 slides, editável, com os mesmos números do HTML. |
+| `ANALITICO_CENARIOS_TARIFA_SOCIAL_2027.xlsx` | Base geral (16.343 ligações) com as colunas Cenário 1, 2 e 3, uma aba por cenário com as ligações utilizadas e resumo com as premissas. |
+| `revisao_visual_v2/` | Registro de mudanças e inconsistências, e código-fonte. |

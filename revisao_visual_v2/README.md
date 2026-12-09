@@ -14,16 +14,23 @@ HTML: menu lateral recolhível (Visão geral, Cenários 1 a 3, Comparativo finan
 
 PPTX: capa institucional, composição da meta e dos cenários, impacto financeiro, explicação da diferença, momento de implantação e decisão.
 
+## Ajustes da segunda rodada
+
+- **Água cortada com esgoto ativo:** não entra mais no faturamento nem na arrecadação (só conta como economia). Ligações com água desligada a pedido, potencial ou factível e esgoto ativo (43 ligações, 50 economias, residenciais, sem tarifa social, vindas da base geral) passaram a ser consideradas, com a conta de esgoto estimada pela tarifa e 50% de desconto. Aparecem como grupo próprio no cenário 3.
+- **Inadimplência:** 5,23% para todas as ligações e para o orçamento 2027, antes e depois da tarifa social (sugestão do corporativo). O histórico de cada ligação deixou de entrar no cálculo e consta nas abas do analítico apenas como informação.
+- **Analítico** (`ANALITICO_CENARIOS_TARIFA_SOCIAL_2027.xlsx`): aba Base geral (16.343 ligações da base original, com as colunas Cenário 1, 2 e 3 e a situação de cada ligação no estudo), uma aba por cenário com as ligações utilizadas (ordem de entrada, grupo, faturamento e arrecadação mensais, acumulado dez/26 a dez/27 e anual recorrente) e a aba Resumo e premissas, que fecha com os valores do HTML.
+- **Mapa:** nova seção "Mapa das ligações" no HTML, com seletor de cenário, camadas (áreas de comunidade, ligações do cenário, ativas fora da seleção, tarifa social de hoje) e tabelas por grupo, bairro, comunidade e ruas fora. Leaflet e dados geográficos estão embutidos; só o fundo de ruas/satélite precisa de internet.
+
 ## Registro de pontos metodológicos (nada foi alterado em silêncio)
 
 1. **Logo.** `AGUAS.webp` e o `.pptx` original citados no pedido não estavam disponíveis no ambiente; foi usada a logo da imagem enviada (`images/6.jpg`), sem alteração. O PPTX foi montado do zero com o conteúdo dos cenários.
-2. **Orçamento 2027** (1.200 economias): é valorizado pela conta média por economia ativa da carteira do Estudo 4, igual nos três cenários, e contado uma única vez. Não é a conta das ligações selecionadas em cada cenário.
-3. **Cortadas com esgoto ativo:** a cobrança só do esgoto é uma estimativa pela tarifa (56,2% ou 93,8%); a base não traz o valor efetivamente faturado dessas ligações. Demais cortadas entram só como número; não há recuperação de faturamento.
-4. **Inadimplência:** só existe a histórica (nov/2025 a out/2026), por ligação; ligação sem histórico recebe a média da carteira (ativas ou cortadas). Não há inadimplência projetada distinta, portanto o HTML não apresenta duas séries.
-5. **Limites matemáticos** (maior e menor impacto possível): fracionam economias de uma mesma ligação e usam seleções distintas para faturamento e arrecadação. Aparecem em seção própria e em barras tracejadas e não são carteiras operacionais. Em faturamento, os cenários 1 e 3 coincidem exatamente com os extremos em todos os meses de implantação; em arrecadação ficam a cerca de 3% deles (dez/2026).
-6. **Ligações desligadas:** não existem na base; o termo "cortadas e desligadas" não é usado.
-7. **Anual recorrente** (monthly × 12) é independente do mês de implantação e não é somado ao acumulado dez/2026 a dez/2027. Verificado: o acumulado do motor coincide com o cálculo analítico por mês (diferença máxima ≈ 2e-9).
-8. **Diferenças entre cenários** são calculadas sobre valores sem arredondamento (ex.: arrecadação −R$ 1.658.023,57; faturamento −R$ 1.685.411,14, dez/2026), exibidas em R$ mi.
+2. **Orçamento 2027** (1.200 economias): é valorizado pela conta média por economia ativa da carteira do Estudo 4, igual nos três cenários, e contado uma única vez. Não corresponde a ligações definidas e por isso não aparece nas abas por ligação do analítico.
+3. **Água cortada:** sem faturamento e sem arrecadação, e portanto sem recuperação financeira. Isso reduz o impacto do cenário 3 (os 1.224 do grupo cortadas com esgoto ativo deixaram de ter perda).
+4. **Desligadas:** a base geral tem 288 ligações com água desligada a pedido, 249 delas fora do escopo anterior. Entram agora só as com esgoto ativo; as sem esgoto ativo permanecem fora. (A versão anterior deste registro dizia que a base não tinha desligadas; isso valia só para o escopo elegível.)
+5. **Inadimplência única de 5,23%:** não há mais diferença entre inadimplência histórica e projetada. Em dez/2026, a perda de arrecadação do cenário 1 é de R$ 5,93 mi (antes, com o histórico, R$ 5,82 mi); a de faturamento não muda.
+6. **Limites matemáticos** (maior e menor impacto possível): fracionam economias de uma mesma ligação e usam seleções distintas para faturamento e arrecadação. Aparecem em seção própria e em barras tracejadas e não são carteiras operacionais.
+7. **Anual recorrente** (mensal × 12) é independente do mês de implantação e não é somado ao acumulado dez/2026 a dez/2027. O acumulado do motor coincide com o cálculo analítico por mês (diferença máxima ≈ 2e-9) e com a soma das ligações do analítico.
+8. **Diferenças entre cenários** são calculadas sobre valores sem arredondamento.
 9. **Meta e base:** 9.873 + 1.200 + 8.927 = 20.000 em todos os meses de implantação testados (dez/26, jan, jun, dez/27).
-10. **Pontos que dependem de confirmação da área:** origem da meta de 20.000 (apenas citada como "definida pela empresa"); adesão de 100% dos selecionados (premissa do motor); lista de prioridade usada na ordenação dentro de cada grupo (herdada do Estudo 3).
-11. **Cálculo por economia no slide 4:** valor médio do grupo quando usado por inteiro; o grupo usado em parte (ativas sem esgoto no cenário 1, ativas 56,2% no cenário 3) tem média ligeiramente diferente, o que explica diferenças de centavos entre cenários.
+10. **Mapa:** só as ativas têm coordenada no cadastro (cerca de 62 cortadas); cortadas e desligadas selecionadas aparecem na contagem "sem coordenada", não no mapa.
+11. **Pontos a confirmar com a área:** origem da meta de 20.000; adesão de 100% dos selecionados; critério de inclusão das desligadas com esgoto ativo.

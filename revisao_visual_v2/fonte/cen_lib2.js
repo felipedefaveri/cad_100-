@@ -3,18 +3,20 @@ const GR = {
   C:  { nome: 'Ativas com esgoto de 93,8%', cfg: { prim: 'C' } },
   B:  { nome: 'Ativas com esgoto de 56,2%', cfg: { prim: 'B' } },
   A:  { nome: 'Ativas sem cobrança de esgoto', cfg: { prim: 'A' } },
-  CE: { nome: 'Cortadas com esgoto ativo', cfg: { prim: '', soEsg: true } },
-  CO: { nome: 'Demais cortadas', cfg: { prim: '', cortPrim: true, cortSemEsg: true } }
+  CE: { nome: 'Cortadas com esgoto ativo', cfg: { prim: '', soEsg: true, cortEsgZero: true, sitSel: [1] } },
+  DE: { nome: 'Desligadas ou outra situação de água, com esgoto ativo', cfg: { prim: '', soEsg: true, sitSel: [2] } },
+  CO: { nome: 'Demais cortadas', cfg: { prim: '', cortPrim: true, cortSemEsg: true, sitSel: [1] } }
 };
 const CEN = [
   { id: 1, nome: 'Cenário 1', desc: 'Prioridade em ativas com esgoto ativo 93,8%', grupos: [['C', 'prioridade'], ['B', 'complementar'], ['A', 'complementar']] },
   { id: 2, nome: 'Cenário 2', desc: 'Prioridade em ativas com esgoto ativo 56,2%', grupos: [['B', 'prioridade'], ['A', 'complementar'], ['CO', 'complementar']] },
-  { id: 3, nome: 'Cenário 3', desc: 'Prioridade em água não ativa (cortada) com esgoto ativo', grupos: [['CE', 'prioridade'], ['CO', 'complementar'], ['A', 'complementar'], ['B', 'complementar']] }
+  { id: 3, nome: 'Cenário 3', desc: 'Prioridade em água não ativa com esgoto ativo', grupos: [['CE', 'prioridade'], ['DE', 'prioridade'], ['CO', 'complementar'], ['A', 'complementar'], ['B', 'complementar']] }
 ];
+const INAD = 5.23;   // inadimplencia unica (corporativo), antes e depois da tarifa social
 function cenarios(c4, R, c, O, opt) {
   opt = opt || {};
   const dq = c.desconto / 100;
-  const base = { ...c4.DEF4, eco26: opt.eco26 == null ? 1e9 : opt.eco26, mesImpl: opt.mesImpl || 1, completar: false, usarComp: false, compAt: '', modo: 'um', dist: null };
+  const base = { ...c4.DEF4, eco26: opt.eco26 == null ? 1e9 : opt.eco26, mesImpl: opt.mesImpl || 1, completar: false, usarComp: false, compAt: '', modo: 'um', dist: null, metodo: 'uniforme', inadProj: INAD, inadPos: INAD, inadIgual: true };
   const ref = c4.run4(R, c, { ...base, prim: 'ABC' }, {}, O);       // referencia: media das ativas do estudo (orcamento)
   const need = ref.uni.need, orcN = ref.orcTot;
   const ecoRef = ref.A.ecoAt || 1;
@@ -35,6 +37,7 @@ function cenarios(c4, R, c, O, opt) {
         row.d26F = r.d26.impF; row.d26A = r.d26.impA; row.d27F = r.tot.impF; row.d27A = r.tot.impA;
         row.inad = r.A.N ? 1 - r.A.arrS / r.A.N : 0; row.monF = r.mon.redF.slice(); row.monA = r.mon.impA.slice(); row.ligs = r.A.lig;
         row.inadCom = row.fatComM ? 1 - row.arrComM / row.fatComM : 0;
+        row.sel = r.sel.map(u => ({ mat: u.p.mat, eco: u.p.eco, g, ord: u.ordem, orig: u.origem, nMes: u.nMes, red: u.redMes, arrS: u.arrSemMes, arrC: u.arrComMes, imp: u.impArrMes, sit: u.p.sit }));
       }
       rows.push(row); rest -= eco;
     }
@@ -55,9 +58,9 @@ function limites(c4, R, c, O, opt, X) {
   const ent = opt.eco26 === 0 ? (opt.mesImpl || 1) : 0;             // 0 = dez/26
   const k26 = 1 / (1 + c4.DEF4.reaj26 / 100);
   const f26 = ent === 0 ? k26 : 0, f27 = ent === 0 ? 12 : 13 - ent;
-  const cfg = { ...c4.DEF4, eco26: 1e9, mesImpl: 1, prim: 'ABC', compAt: '', completar: true, cortPrim: true, soEsg: true, usarComp: true, modo: 'um', dist: null };
+  const cfg = { ...c4.DEF4, eco26: 1e9, mesImpl: 1, prim: 'ABC', compAt: '', completar: true, cortPrim: true, soEsg: true, cortEsgZero: true, sitSel: [1, 2], usarComp: true, modo: 'um', dist: null, metodo: 'uniforme', inadProj: INAD, inadPos: INAD, inadIgual: true };
   const r = c4.run4(R, { ...c, metaTotal: 1e9 }, cfg, {}, O);
-  const U = r.sel.map(u => ({ eco: u.p.eco, cls: u.cort ? (u.nMes > 0 ? 'CE' : 'CO') : u.esgCls, dA: -u.impArrMes, dF: u.redMes }));
+  const U = r.sel.map(u => ({ eco: u.p.eco, cls: u.cort ? (u.nMes > 0 ? 'DE' : 'CO') : u.esgCls, dA: -u.impArrMes, dF: u.redMes }));
   const need = X.need;
   const pick = (key, asc) => {
     const s = [...U].sort((a, b) => asc ? a[key] / a.eco - b[key] / b.eco : b[key] / b.eco - a[key] / a.eco);
@@ -82,4 +85,4 @@ function porMes(X) {
     return Array.from({ length: 13 }, (_, m) => ({ m, F: est.F * f(m) + o.d27F, A: est.A * f(m) + o.d27A }));
   });
 }
-if (typeof module !== 'undefined') module.exports = { cenarios, limites, porMes, CEN, GR };
+if (typeof module !== 'undefined') module.exports = { cenarios, limites, porMes, CEN, GR, INAD };

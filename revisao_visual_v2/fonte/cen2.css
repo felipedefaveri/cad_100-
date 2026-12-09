@@ -87,6 +87,14 @@ table.fin td small{display:block;color:var(--muted);font-size:11.5px;font-weight
 .stk i.dk{color:var(--ink)}
 .leg{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:12px;color:var(--muted);margin:10px 0 2px}
 @media(max-width:1000px){.sc{grid-template-columns:1fr 1fr}.sc.h{display:none}.sc .stk{grid-column:1/-1}}
+/* mapa */
+.seg{display:flex;gap:0;margin:6px 0 0;border:1px solid var(--rule);width:max-content;max-width:100%;flex-wrap:wrap}
+.seg button{font:600 13px var(--sans);background:#fff;color:var(--ink);border:0;border-right:1px solid var(--rule);padding:8px 16px;cursor:pointer;text-align:left}
+.seg button:last-child{border-right:0}.seg button small{display:block;font:400 11.5px var(--sans);color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--navy);color:#fff}.seg button[aria-pressed=true] small{color:#DCE6EE}
+.seg button:focus-visible{outline:2px solid var(--navy2);outline-offset:2px}
+#mapa{height:600px;border:1px solid var(--rule);margin-top:6px;z-index:0}
+ol.m,ul.m{max-width:100ch;padding-left:20px}ol.m li,ul.m li{margin:0 0 6px}
 /* graficos */
 svg.ch{display:block;width:100%;height:auto;font-family:var(--sans)}
 svg.ch text{fill:var(--ink);font-size:12px}
