@@ -77,7 +77,7 @@ function run4(R, c, c4, manual, O3) {
     const sub = cort ? (u3 && u3.ordem ? u3.ordem : 0) : (c4.usarFiltros ? chave : (t0 < 3 ? (u3.ordem) : Math.min(999, avg < 0 ? 999 : rnd4(avg * 10))));
     const esgv = E.esg === null ? 0 : E.esg;
     const nRef = (c4.tarMin + esgv) * p.eco;
-    const nMes = cort ? (cEsg && !(c4.cortEsgZero && p.sit === 1) ? esgv * p.eco : 0) : nRef;           // conta normal mensal (agua + esgoto por economia, ja reajustada); cortadas nao faturam
+    const nMes = cort ? (cEsg && !c4.cortEsgZero ? esgv * p.eco : 0) : nRef;           // conta normal mensal (agua + esgoto por economia, ja reajustada); cortadas nao faturam
     const iS = c4.metodo === 'individual' ? (1 - (p.indSem ? p.indAt : p.ind)) : c4.inadProj / 100;   // sem historico: indice medio das ativas (igual ao Excel)
     const shift = c4.inadIgual ? 0 : (c4.inadPos - c4.inadProj) / 100;
     const iC = c4.metodo === 'individual' ? Math.min(1, Math.max(0, iS + shift)) : (c4.inadIgual ? c4.inadProj : c4.inadPos) / 100;

@@ -3,7 +3,7 @@ OUT=sys.argv[1]
 b=pd.read_pickle('base.pkl'); SEL=json.load(open('cen2_sel.json')); D=json.load(open('cen2_data.json')); E0=D['porEnt'][0]
 k26=1/(1+D['reaj']/100) if D['reaj']>1 else 1/(1+D['reaj'])
 INAD=5.23
-GN={'C':'Ativas com esgoto de 93,8%','B':'Ativas com esgoto de 56,2%','A':'Ativas sem cobrança de esgoto','CE':'Cortadas com esgoto ativo','DE':'Desligadas ou outra situação, com esgoto ativo','CO':'Demais cortadas'}
+GN={'C':'Ativas com esgoto de 93,8%','B':'Ativas com esgoto de 56,2%','A':'Ativas sem cobrança de esgoto','CE':'Cortadas com esgoto ativo','DE':'Desligadas ou em outra situação de água','CO':'Demais cortadas'}
 SC=['Cenário 1','Cenário 2','Cenário 3']
 D4=json.load(open('dados4.json')); SIT2={r[0] for r in D4['rows'] if r[4]==2}
 byMat={}
@@ -37,7 +37,7 @@ for i,r in enumerate(b.itertuples(index=False),start=1):
     for k in range(3):
         if k in u: ws.write_string(i,1+k,GN[u[k][1]],YES)
     if d['atende']=='SIM': s='No escopo: '+('utilizada em algum cenário' if u else 'disponível, não utilizada')
-    elif m in SIT2: s='Água desligada ou em outra situação, com esgoto ativo: '+('utilizada em algum cenário' if u else 'disponível, não utilizada')
+    elif m in SIT2: s='Água desligada ou em outra situação: '+('utilizada em algum cenário' if u else 'disponível, não utilizada')
     else: s='Fora do escopo: '+d['motivo_exclusao']
     ws.write_string(i,4,s)
     for j,c in enumerate(cols[1:]):
@@ -121,8 +121,8 @@ for a,t in [('Meta institucional','20.000 economias com tarifa social = 9.873 (b
  ('Tarifa 2027','Água R$ 66,72 por economia; esgoto coletado (56,2%) + R$ 37,49; esgoto tratado (93,8%) + R$ 62,58. Dezembro/2026 sem reajuste (reajuste de 9,2049% a partir de janeiro/2027)'),
  ('Desconto da tarifa social','50% da conta de água e esgoto'),
  ('Inadimplência','5,23%, percentual único sugerido pelo corporativo, antes e depois da tarifa social. A inadimplência histórica da ligação consta nas abas apenas como informação'),
- ('Ligações cortadas com esgoto ativo','Água cortada: entram só como número, sem faturamento e sem arrecadação'),
- ('Água desligada ou em outra situação, com esgoto ativo','Esgoto faturado com 50% de desconto (conta de esgoto estimada pela tarifa); ligações da base geral fora do escopo anterior por situação da água, residenciais, sem tarifa social'),
+ ('Cortadas com esgoto ativo','Água cortada: entram só como número, sem faturamento e sem arrecadação'),
+ ('Água desligada ou em outra situação','Água desligada a pedido, potencial ou factível (qualquer situação de esgoto), vindas da base geral (residenciais, sem tarifa social): entram só como número, sem faturamento e sem arrecadação, como as cortadas. Usadas apenas no cenário 3'),
  ('Demais cortadas','Água cortada e esgoto não ativo: só número, sem faturamento e sem arrecadação'),
  ('Seleção','Cada grupo é usado por inteiro, na ordem do cenário; dentro do grupo, lista de prioridade do estudo anterior e depois menor consumo médio; a ligação entra inteira'),
  ('Colunas por mês de entrada','Para entrada em outro mês m de 2027, a redução acumulada é a redução mensal × (13 − m); para dez/2026, mensal × (12 + 1/1,092049)')]:

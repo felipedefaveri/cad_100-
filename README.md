@@ -66,7 +66,7 @@ Cada simulação tem a opção *Completar com as outras ligações*: desligada, 
 
 | Arquivo | O que é |
 |---|---|
-| `estudo_tarifa_social_2027_v2.html` | HTML revisado (offline, logo embutida): visão geral, três cenários, comparativo, cronograma por mês de implantação, mapa das ligações e premissas. Inadimplência de 5,23%; água cortada sem faturamento. O fundo do mapa precisa de internet. |
+| `estudo_tarifa_social_2027_v2.html` | HTML revisado (offline, logo embutida): visão geral, três cenários, comparativo, cronograma por mês de implantação, mapa das ligações e premissas. Inadimplência de 5,23%; água cortada ou desligada sem faturamento. O fundo do mapa precisa de internet. |
 | `estudo_tarifa_social_2027_v2.pptx` | Apresentação de 5 slides, editável, com os mesmos números do HTML. |
 | `ANALITICO_CENARIOS_TARIFA_SOCIAL_2027.xlsx` | Base geral (16.343 ligações) com as colunas Cenário 1, 2 e 3, uma aba por cenário com as ligações utilizadas e resumo com as premissas. |
 | `revisao_visual_v2/` | Registro de mudanças e inconsistências, e código-fonte. |

@@ -4,7 +4,7 @@ D=json.load(open('dados3.json'))
 TAR={t:i for i,t in enumerate(D['tar'])}
 SES={'ATIVA':1,'FACTÍVEL':2,'POTENCIAL':3}
 ok=(b.nm_categoria=='RESIDENCIAL')&(b.nm_tipo_cliente=='NORMAL')&(b.nm_tarifa.isin(TAR))&(b.qtd_economia<=10)&(b.tem_social=='NAO')
-x=b[ok&(b.atende=='NAO')&(~b.nm_sit_agua.isin(['ATIVA','CORTADA POR DÉBITO']))&(b.nm_sit_esgoto=='ATIVA')]
+x=b[ok&(b.atende=='NAO')&(~b.nm_sit_agua.isin(['ATIVA','CORTADA POR DÉBITO']))]
 print(len(x),x.eco_res.sum(),x.nm_sit_agua.value_counts().to_dict(),x.motivo_exclusao.value_counts().to_dict())
 fl=lambda v:-1 if v!=v else float(v)
 rows=[]

@@ -4,13 +4,13 @@ const GR = {
   B:  { nome: 'Ativas com esgoto de 56,2%', cfg: { prim: 'B' } },
   A:  { nome: 'Ativas sem cobrança de esgoto', cfg: { prim: 'A' } },
   CE: { nome: 'Cortadas com esgoto ativo', cfg: { prim: '', soEsg: true, cortEsgZero: true, sitSel: [1] } },
-  DE: { nome: 'Desligadas ou outra situação de água, com esgoto ativo', cfg: { prim: '', soEsg: true, sitSel: [2] } },
+  DE: { nome: 'Desligadas ou em outra situação de água', cfg: { prim: '', cortPrim: true, sitSel: [2] } },
   CO: { nome: 'Demais cortadas', cfg: { prim: '', cortPrim: true, cortSemEsg: true, sitSel: [1] } }
 };
 const CEN = [
   { id: 1, nome: 'Cenário 1', desc: 'Prioridade em ativas com esgoto ativo 93,8%', grupos: [['C', 'prioridade'], ['B', 'complementar'], ['A', 'complementar']] },
   { id: 2, nome: 'Cenário 2', desc: 'Prioridade em ativas com esgoto ativo 56,2%', grupos: [['B', 'prioridade'], ['A', 'complementar'], ['CO', 'complementar']] },
-  { id: 3, nome: 'Cenário 3', desc: 'Prioridade em água não ativa com esgoto ativo', grupos: [['CE', 'prioridade'], ['DE', 'prioridade'], ['CO', 'complementar'], ['A', 'complementar'], ['B', 'complementar']] }
+  { id: 3, nome: 'Cenário 3', desc: 'Prioridade em água cortada ou desligada, sem faturamento', grupos: [['CE', 'prioridade'], ['DE', 'prioridade'], ['CO', 'complementar'], ['A', 'complementar'], ['B', 'complementar']] }
 ];
 const INAD = 5.23;   // inadimplencia unica (corporativo), antes e depois da tarifa social
 function cenarios(c4, R, c, O, opt) {
@@ -60,7 +60,7 @@ function limites(c4, R, c, O, opt, X) {
   const f26 = ent === 0 ? k26 : 0, f27 = ent === 0 ? 12 : 13 - ent;
   const cfg = { ...c4.DEF4, eco26: 1e9, mesImpl: 1, prim: 'ABC', compAt: '', completar: true, cortPrim: true, soEsg: true, cortEsgZero: true, sitSel: [1, 2], usarComp: true, modo: 'um', dist: null, metodo: 'uniforme', inadProj: INAD, inadPos: INAD, inadIgual: true };
   const r = c4.run4(R, { ...c, metaTotal: 1e9 }, cfg, {}, O);
-  const U = r.sel.map(u => ({ eco: u.p.eco, cls: u.cort ? (u.nMes > 0 ? 'DE' : 'CO') : u.esgCls, dA: -u.impArrMes, dF: u.redMes }));
+  const U = r.sel.map(u => ({ eco: u.p.eco, cls: u.cort ? 'CO' : u.esgCls, dA: -u.impArrMes, dF: u.redMes }));
   const need = X.need;
   const pick = (key, asc) => {
     const s = [...U].sort((a, b) => asc ? a[key] / a.eco - b[key] / b.eco : b[key] / b.eco - a[key] / a.eco);

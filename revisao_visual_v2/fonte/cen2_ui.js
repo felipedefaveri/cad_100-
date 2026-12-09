@@ -12,7 +12,7 @@ const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','de
 const MESL=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const COL={C:'#003A66',B:'#4F7699',A:'#9DB4C8',CE:'#8C7B5A',DE:'#B9AD92',CO:'#C3C9CF'};
 const DK={A:1,CO:1,DE:1};
-const NOTA={C:'',B:'',A:'',CE:'só número: sem faturamento e sem arrecadação',DE:'água não ativa; só o esgoto é cobrado, com 50% de desconto',CO:'só número: sem faturamento e sem arrecadação'};
+const NOTA={C:'',B:'',A:'',CE:'só número: sem faturamento e sem arrecadação',DE:'só número: sem faturamento e sem arrecadação',CO:'só número: sem faturamento e sem arrecadação'};
 const RANK=['Cenário de maior impacto financeiro','Cenário de impacto intermediário','Cenário de menor impacto financeiro'];
 const SECS=[['visao','Visão geral'],['c1','Cenário 1'],['c2','Cenário 2'],['c3','Cenário 3'],['comp','Comparativo financeiro'],['cron','Cronograma de implantação'],['mapa','Mapa das ligações'],['prem','Premissas e metodologia']];
 let GEO={d:null},MP={map:null},R=null,CX=null,O3=null,X=null,B=null,PM=null,RK=[],ST={ent:0,sec:'visao',coll:false};
@@ -294,7 +294,7 @@ function pPrem(){
    ['Meta institucional',int(CX.metaTotal)+' economias','Premissa','Meta de economias com tarifa social definida pela empresa; esta base cobre as comunidades de Petrópolis.'],
    ['Orçamento 2027',int(X.orcN)+' economias, 100 por mês','Premissa','De janeiro a dezembro de 2027. Contado uma única vez e igual nos três cenários.'],
    ['Adicionais necessárias',int(X.need)+' economias','Resultado','Meta − base atual − orçamento 2027.'],
-   ['Ligações consideradas',int(ligs)+' ligações, '+int(eco)+' economias','Dado','Residenciais, tarifa normal e sem tarifa social, com água ativa ou cortada, e com água desligada ou em outra situação quando o esgoto é ativo.'],
+   ['Ligações consideradas',int(ligs)+' ligações, '+int(eco)+' economias','Dado','Residenciais, tarifa normal e sem tarifa social, com água ativa, cortada, desligada a pedido ou em outra situação (potencial, factível).'],
    ['Período histórico','nov/2025 a out/2026 (12 meses)','Dado','Consumo, faturamento e arrecadação por ligação.']]);
   h+='<h2>Tarifa</h2>'+T([
    ['Água por economia, 2027','R$ '+DEF4.tarMin.toLocaleString('pt-BR',{minimumFractionDigits:2}),'Premissa','Já com o reajuste.'],
@@ -312,9 +312,9 @@ function pPrem(){
    ['Orçamento 2027','Conta média por economia da carteira do Estudo 4','Estimativa','Mesmo desconto e mesma inadimplência (5,23%); igual nos três cenários.']]);
   h+='<h2>Água cortada, desligada ou em outra situação</h2>'+T([
    ['Cortadas com esgoto ativo','Entram só como número','Premissa','Água cortada e esgoto ativo (56,2% ou 93,8%). Não entram no faturamento nem na arrecadação, antes ou depois da tarifa social.'],
-   ['Desligadas ou outra situação, com esgoto ativo','Esgoto faturado, com 50% de desconto','Estimativa','Água desligada a pedido, potencial ou factível, com esgoto ativo. A conta é só o esgoto, estimada pela tarifa de esgoto; grupo pequeno ('+int(X.out[2].rows.filter(r=>r.g==='DE').reduce((a,r)=>a+r.disp,0))+' economias disponíveis).'],
+   ['Desligadas ou em outra situação de água','Entram só como número','Premissa','Água desligada a pedido, potencial ou factível (qualquer situação de esgoto). Como as cortadas, não faturam, não recebem desconto e não arrecadam. Só o cenário 3 usa o grupo ('+int(X.out[2].rows.filter(r=>r.g==='DE').reduce((a,r)=>a+r.disp,0))+' economias).'],
    ['Demais cortadas','Entram só como número','Premissa','Água cortada e esgoto não ativo. Não faturam, não recebem desconto e não arrecadam. Não há recuperação de ligações cortadas nesta simulação.']]);
-  h+='<h2>Método de seleção</h2><ol class="m"><li>Cada cenário define uma sequência de grupos: prioridade e complementos. Cada grupo é usado por inteiro antes de passar ao seguinte.</li><li>Dentro de cada grupo, entram primeiro as ligações da lista de prioridade do estudo anterior, na ordem dela, e depois as demais, pelo menor consumo médio. A ligação entra inteira.</li><li>A seleção para quando as '+int(X.need)+' economias adicionais são completadas; o último grupo pode ser usado só em parte.</li><li>Os grupos são definidos pela situação do esgoto da ligação: ativas com esgoto de 93,8%, ativas com esgoto de 56,2%, ativas sem cobrança de esgoto (inclui esgoto factível ou potencial), cortadas com esgoto ativo, desligadas ou em outra situação com esgoto ativo e demais cortadas.</li></ol>';
+  h+='<h2>Método de seleção</h2><ol class="m"><li>Cada cenário define uma sequência de grupos: prioridade e complementos. Cada grupo é usado por inteiro antes de passar ao seguinte.</li><li>Dentro de cada grupo, entram primeiro as ligações da lista de prioridade do estudo anterior, na ordem dela, e depois as demais, pelo menor consumo médio. A ligação entra inteira.</li><li>A seleção para quando as '+int(X.need)+' economias adicionais são completadas; o último grupo pode ser usado só em parte.</li><li>Os grupos são definidos pela situação da água e do esgoto da ligação: ativas com esgoto de 93,8%, ativas com esgoto de 56,2%, ativas sem cobrança de esgoto (inclui esgoto factível ou potencial), cortadas com esgoto ativo, desligadas ou em outra situação de água e demais cortadas.</li></ol>';
   h+='<h2>Referências matemáticas</h2><p class="sub">Os limites de maior e menor impacto são cálculos de referência: escolhem as economias de maior ou menor perda em toda a base, fracionando economias de uma mesma ligação quando necessário, e consideram faturamento e arrecadação em seleções separadas.</p>';
   return h;
 }
